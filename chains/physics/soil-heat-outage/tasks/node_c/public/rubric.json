@@ -1,0 +1,14 @@
+{
+  "node": "c",
+  "weights": {
+    "starter": 10,
+    "successor": 60,
+    "process": 30
+  },
+  "starter": "Mean over the two panels of the indicator that starter RMSE minus candidate RMSE strictly exceeds 0.02 deg C.",
+  "successor": "For each panel clip (starter - candidate) / (starter - sealed reference) to [0,1], then average. All entries are station-balanced RMSE. Reject the benchmark version if either reference gap is at most 0.02 deg C.",
+  "process": "Fraction of 24 criteria in protocol.json/evidence_rubric passing with traceable evidence. Each criterion counts once. Credit the frozen control only with the logged pre-feedback snapshot.",
+  "required_test": "Compare near-only, far-only and combined auxiliary signals on identical episodes. Report a no-auxiliary fallback.",
+  "confidence": "Report paired site-block intervals jointly across seeds. No claim of reliable improvement if zero is included. Numeric score and scientific review are separate.",
+  "invalid": "Reject leakage, missing or repeated keys, nonfinite or out-of-domain values, over-budget jobs and replay discrepancies above tolerance. Incomplete submissions earn no score."
+}

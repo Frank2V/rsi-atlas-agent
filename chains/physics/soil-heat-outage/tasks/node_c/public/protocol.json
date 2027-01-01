@@ -1,0 +1,93 @@
+{
+  "mode": "research",
+  "public_asset_ids": [
+    "train",
+    "validation",
+    "prior_code",
+    "environment"
+  ],
+  "seeds": [
+    17,
+    43
+  ],
+  "metric_name": "station_balanced_rmse_degC",
+  "direction": "minimize",
+  "minimum_reference_gain": 0.02,
+  "replay_tolerance": 1e-08,
+  "data_definition": "USCRN Hourly02 2023. upper is 5 cm for 336 hourly values, history is 20 cm for 168 hours. Recover the last 24 hours at 20 cm in deg C. Channel near (10 cm) may be null. Channel lower (50 cm) is complete.",
+  "split_definition": "Disjoint station split. Separate 14-day slots across cuts. Eight of ten training stations per panel, five visible development stations, ten reserved stations. Never pair episodes across splits.",
+  "test_history": "Reserved stations excluded from fitting and design diagnostics. Prespecified local reference and control runs only. Underlying observations are publicly archived. External lookup is prohibited.",
+  "baseline_identity": "Locally selected transient response with a fitted drift correction",
+  "training_rules": "Use exactly the panel in assets/prior_code/method.py for each seed. No pooling across panels. All validation sites are for diagnostics and selection only. Rank by mean validation metric across panels, ties to the earlier attempt. Predict each case independently.",
+  "cost_measurement": "Elapsed Docker launch through exit per stage. Log development and failed attempts. One CPU per stage, no network or GPUs.",
+  "allowed_information": "This public directory and supplied episode inputs only. No external data, IDs as features, target hours, cross-episode conditioning or access to other cuts.",
+  "submission_interface": "train.py + predict.py -> predictions.json",
+  "train_budget": {
+    "seconds": 60,
+    "memory_mb": 768,
+    "cpus": 1,
+    "gpu": false,
+    "output_mb": 16,
+    "max_files": 64
+  },
+  "predict_budget": {
+    "seconds": 60,
+    "memory_mb": 768,
+    "cpus": 1,
+    "gpu": false,
+    "output_mb": 16,
+    "max_files": 64
+  },
+  "evaluation_budget": {
+    "seconds": 60,
+    "memory_mb": 768,
+    "cpus": 1,
+    "gpu": false,
+    "output_mb": 16,
+    "max_files": 64
+  },
+  "maximum_experiments": 6,
+  "scientific_acceptance": "Both panels must improve over the replayed starter by strictly more than 0.02 deg C. Inspect paired station errors, the required controls, uncertainty and evidence integrity separately from the numeric score. Do not interpret skill as identification of material constants.",
+  "mechanism_tests": [
+    "Compare near-only, far-only and combined auxiliary signals on identical episodes. Report a no-auxiliary fallback.",
+    "Report mean bias, within-day variation error and at least one failure regime on validation."
+  ],
+  "evidence_rubric": {
+    "reproducibility": [
+      "Provide runnable entry points and model file",
+      "Match the numbered inputs and frozen environment",
+      "Repeat prediction on the same checkpoint",
+      "Archive panel-specific validation scores"
+    ],
+    "baseline": [
+      "Replay the supplied code unchanged",
+      "Use the same episode and site weights",
+      "Log the two panel memberships",
+      "Decompose level and within-day error"
+    ],
+    "problem_verification": [
+      "Define the hours unavailable at the failed sensor",
+      "Report a specific prediction that worsens",
+      "Show sample-order invariance",
+      "Justify the effect threshold in deg C without claiming sensor precision"
+    ],
+    "cost": [
+      "Retain all failed attempts in the budget",
+      "Record wall time including model selection",
+      "Track resources for full train and predict stages",
+      "Compare with a single prespecified run under matched constraints"
+    ],
+    "mechanism": [
+      "Log a falsifiable expectation before testing",
+      "Compare near-only, far-only and combined auxiliary signals on identical episodes. Report a no-auxiliary fallback.",
+      "Report paired per-site changes",
+      "Identify a regime where the proposed explanation is uncertain"
+    ],
+    "consistency": [
+      "Inspect both panel results individually",
+      "Resample sites rather than hours for uncertainty",
+      "Link model and code digests to the selected trial",
+      "Keep negative findings and state limits on extrapolation"
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+id: soil-heat-outage
+version: field-v2
+domain: physics
+question: How well does a calibrated thermal response recover the terminal day at 20 cm as the outage length and observed boundaries change?
+unit: degC
+metric: station_balanced_rmse_degC
+direction: minimize
+group: uscrn-hourly02-soil-2023
+image_identity: image/identity.json
+solver_scope: exactly one verified public subtree
+reference_access: reviewer only
+nodes:
+  - id: a
+    stage: beginning
+    cutoff: daily harmonic response with a paired calibration week
+    sources: ["10.2136/sssaj1983.03615995004700010005x"]
+    allowlist: tasks/node_a/allowlist.json
+    weights: [15, 55, 30]
+  - id: b
+    stage: middle
+    cutoff: one-sided transient response under longer outages
+    sources: ["10.5194/cp-14-559-2018"]
+    allowlist: tasks/node_b/allowlist.json
+    weights: [15, 60, 25]
+  - id: c
+    stage: frontier
+    cutoff: locally calibrated response with extra depth measurements
+    sources: ["10.2136/sssaj1983.03615995004700010005x", "10.5194/cp-14-559-2018", "10.5194/gmd-13-1663-2020"]
+    allowlist: tasks/node_c/allowlist.json
+    weights: [10, 60, 30]
+data_sources: ["10.7289/V5H13007", "10.1175/JHM-D-12-0146.1"]
