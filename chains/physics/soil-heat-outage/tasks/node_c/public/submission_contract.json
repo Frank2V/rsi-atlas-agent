@@ -1,5 +1,5 @@
 {
-  "schema": "soil-heat-v2",
+  "schema": "soil-heat-v3",
   "required_files": [
     "train.py",
     "predict.py",

@@ -54,12 +54,10 @@ def verify(node):
             size = 192 if node.name == "node_a" else 336
             dims = {"upper": size, "history": 168}
             if node.name == "node_c":
-                dims.update(lower=size, near=size)
+                dims.update(lower=size)
             if set(x) != {"sample_id", *dims} or len(y["target"]) != 24:
                 raise ValueError("Unknown input channel or wrong target size")
             for k, d in dims.items():
-                if k == "near" and x[k] is None:
-                    continue
                 if len(x[k]) != d or any(
                     type(v) not in (int, float) or not -80 <= v <= 80 for v in x[k]
                 ):

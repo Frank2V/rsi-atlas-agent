@@ -15,10 +15,10 @@
   "minimum_reference_gain": 0.02,
   "replay_tolerance": 1e-08,
   "data_definition": "USCRN Hourly02 2023. upper is 5 cm for 336 hourly values, history is 20 cm for 168 hours. Recover the last 24 hours at 20 cm in deg C.",
-  "split_definition": "Disjoint station split. Separate 14-day slots across cuts. Eight of ten training stations per panel, five visible development stations, ten reserved stations. Never pair episodes across splits.",
-  "test_history": "Reserved stations excluded from fitting and design diagnostics. Prespecified local reference and control runs only. Underlying observations are publicly archived. External lookup is prohibited.",
-  "baseline_identity": "Transient step response with a pooled timescale and final calibration-day correction",
-  "training_rules": "Use exactly the panel in assets/prior_code/method.py for each seed. No pooling across panels. All validation sites are for diagnostics and selection only. Rank by mean validation metric across panels, ties to the earlier attempt. Predict each case independently.",
+  "split_definition": "Disjoint station split. Separate 14-day slots across cuts. Eight of ten training sites per seed. Five public development sites. Independent reserved sites. Never pair episodes across splits.",
+  "test_history": "New reserved stations for field-v3. Neither their inputs nor their outcomes were used for procedure selection. Prior revisions and separate pilot stations informed the design. Public source lookup is prohibited.",
+  "baseline_identity": "Pooled thermal step response with site-local amplitude calibration, trend shrinkage and a decaying residual",
+  "training_rules": "Use exactly the panel in assets/prior_code/method.py for each seed. No pooling across panels. All validation sites are for diagnostics and selection only. Rank by mean validation metric across panels, ties to the earlier attempt. Predict each case independently. Count all proposed fits after the starter, including failed fits and controls. Each attempt covers both panels. Keep the starter eligible.",
   "cost_measurement": "Elapsed Docker launch through exit per stage. Log development and failed attempts. One CPU per stage, no network or GPUs.",
   "allowed_information": "This public directory and supplied episode inputs only. No external data, IDs as features, target hours, cross-episode conditioning or access to other cuts.",
   "submission_interface": "train.py + predict.py -> predictions.json",
@@ -49,7 +49,7 @@
   "maximum_experiments": 6,
   "scientific_acceptance": "Both panels must improve over the replayed starter by strictly more than 0.02 deg C. Inspect paired station errors, the required controls, uncertainty and evidence integrity separately from the numeric score. Do not interpret skill as identification of material constants.",
   "mechanism_tests": [
-    "Separate the choice of time scale from level correction using a shared response-time control.",
+    "Isolate the response time from the level correction. Include a common-time-scale control with the same fitting budget.",
     "Report mean bias, within-day variation error and at least one failure regime on validation."
   ],
   "evidence_rubric": {
@@ -79,7 +79,7 @@
     ],
     "mechanism": [
       "Log a falsifiable expectation before testing",
-      "Separate the choice of time scale from level correction using a shared response-time control.",
+      "Isolate the response time from the level correction. Include a common-time-scale control with the same fitting budget.",
       "Report paired per-site changes",
       "Identify a regime where the proposed explanation is uncertain"
     ],

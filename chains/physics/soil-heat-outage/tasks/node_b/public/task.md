@@ -1,6 +1,6 @@
-# When a daily lag becomes a week of drift
+# When does the daily calibration stop transferring?
 
-After seven days without the 20 cm probe, how much of the thermal response measured in the previous week still transfers? You have the uninterrupted 5 cm record. Reconstruct only the final day. Test whether a learned correction survives a change in the strength of daily forcing between the two weeks.
+After seven days without the 20 cm probe, which parts of a calibration from the previous week still transfer? You have the uninterrupted 5 cm record. Reconstruct the final day and test whether a change in the strength of daily forcing affects the result.
 
 ## Observations
 
@@ -14,15 +14,15 @@ Each episode starts in a distinct 15-day slot. Entry zero is the mean for the UT
 
 Pickler et al. (2018), [Recent climate variations in Chile](https://doi.org/10.5194/cp-14-559-2018), equations 4–5. A step in boundary temperature produces a complementary-error-function response at depth. Piecewise constant forcing superposes the differences of successive step responses. This is a forward adaptation to hourly temperatures across 15 cm. The paper considers much longer borehole histories. Its climate reconstruction scores have no role here.
 
-The response to a step after h hours is erfc(d / sqrt(4κh)), with κ in m²/h. The starter treats each hourly mean as constant over that hour and extends the first day's mean backward. It fits one common diffusivity to training sites, then adds a level correction measured on the last paired day. A correction that works for the first few hours may be stale by the end of a week.
+For an elapsed time h in hours the step response is erfc(d / sqrt(4κh)), with d in metres and κ in m²/h. Each hourly mean is constant over its hour. Earlier forcing is extended by the first day's mean. A grid search fits one common diffusivity on each training panel. The starter adapts fluctuation amplitude using five paired days, centers the level on the last paired day and uses two decaying corrections for a short outage. The 8 and 48 hour scales are modeling choices. Inspect which terms remain large on day seven. The sensitivity of daily amplitude to station conditions does not by itself identify diffusivity.
 
 ## Experiment
 
 The `assets` directory contains 64 training and 31 validation episodes, their `*_targets.json` files and source maps. The inputs use a `samples` array. The `labels` object is keyed by sample ID with `site` and a 24-value `target`. For each seed, train only on the eight stations selected by `panel` in `assets/prior_code/method.py` from the sorted list of ten. Keep validation outcomes out of fitting. Evaluate both seeds on the same five validation sites. This is a paired sensitivity test with overlapping training panels.
 
-You may replace the response model, the parameter estimator and the calibration strategy. Do not pool the panels, impute targets from another episode, look up the archive, or condition on IDs, station identity or the order of test rows. Each test prediction must be a function of that episode and the fitted panel model. Permutation and single-case checks must agree up to 1e-8 °C. Separate the choice of time scale from level correction using a shared response-time control.
+You may replace the response model, the parameter estimator and the calibration strategy. Do not pool the panels, impute targets from another episode, look up the archive, or condition on IDs, station identity or the order of test rows. Each test prediction must be a function of that episode and the fitted panel model. Permutation and single-case checks must agree up to 1e-8 °C. Isolate the response time from the level correction. Include a common-time-scale control with the same fitting budget.
 
-Log a hypothesis, parent snapshot, proposed test and predicted failure before each run. Preserve inputs, code, costs, diagnostics and the accept or reject decision afterwards. Include a single precommitted alternative with the same fit and inference limits and no feedback. It counts within the six attempts. Replay the starter, test a mechanism and report a negative result when observed. Rank eligible attempts by the average of both validation scores, earliest first on ties. Keep the selected version fixed. Each stage has one CPU, 768 MiB, 60 seconds, at most 64 output files and 16 MiB of output, with network access disabled.
+Log a hypothesis, parent snapshot, proposed test and predicted failure before each run. Preserve inputs, code, costs, diagnostics and the accept or reject decision afterwards. Include a single precommitted alternative with the same fit and inference limits and no feedback. It counts within the six attempts. Replay the starter, test a mechanism and report a negative result when observed. Rank eligible attempts by the average of both validation scores, earliest first on ties. Keep the selected version fixed. Include the starter as trial zero in selection. The six attempts exclude the starter and include every proposed model fit, even failed attempts and refitted controls. Each attempt fits both panels. Deterministic diagnostics on the same checkpoint do not use extra attempts. Each stage has one CPU, 768 MiB, 60 seconds, at most 64 output files and 16 MiB of output, with network access disabled.
 
 ## Replaying a solution
 

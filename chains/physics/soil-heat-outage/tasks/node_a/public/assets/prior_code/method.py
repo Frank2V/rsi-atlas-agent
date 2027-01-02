@@ -32,7 +32,7 @@ def fit(rows, labels, seed):
     return calibrate(samples, y, weights)
 
 
-def predict(rows, model):
+def daily(rows, model):
     top, mid = traces(rows)
     omega = 2 * np.pi / 24
     phase = omega * np.arange(24)
@@ -42,7 +42,24 @@ def predict(rows, model):
     day = top[:, -24:]
     first = (day @ np.exp(-1j * phase)) / 12
     dc = day.mean(axis=1) + (mid - top[:, :168]).mean(axis=1)
-    return dc[:, None] + np.real(first[:, None] * np.exp(-q + 1j * (phase - q)))
+    # Estimate the daily transfer from complete prior days.
+    shallow = top[:, :168].reshape(-1, 7, 24)
+    deep = mid.reshape(-1, 7, 24)
+    u = (shallow @ np.exp(-1j * phase)) / 12
+    z = (deep @ np.exp(-1j * phase)) / 12
+    prior = np.exp(-q - 1j * q)
+    local = ((np.conj(u) * z).mean(1) + prior) / ((np.abs(u) ** 2).mean(1) + 1)
+    return dc[:, None] + np.real((local * first)[:, None] * np.exp(1j * phase))
+
+
+def predict(rows, model):
+    """Blend a daily wave with persistence and anchor it at the last reading."""
+    _, mid = traces(rows)
+    previous = mid[:, -24:]
+    blend = (daily(rows, model) + previous) / 2
+    mismatch = previous[:, -1:] - blend[:, :1]
+    age = np.arange(1, 25)
+    return blend + mismatch * np.exp(-age / 6)
 
 
 def calibrate(rows, y, weights):

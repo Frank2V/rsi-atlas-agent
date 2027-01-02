@@ -3,29 +3,29 @@
     "image_id": "sha256:b39cf364f615567159c413dd59835bdf5580e892ab2c84b6a874d8978e188005",
     "development_episodes": 32,
     "rmse_degC": {
-      "17": 0.6479088067887782,
-      "43": 0.6397504357514988
+      "17": 0.22664790143776137,
+      "43": 0.22664790143776137
     },
     "runs": [
       {
         "repeat": 1,
         "elapsed_seconds": {
-          "train": 0.40845,
-          "predict": 0.41654,
-          "judge": 0.21623
+          "train": 0.41156,
+          "predict": 0.41477,
+          "judge": 0.20891
         },
-        "train_sha256": "fc99e91c5cc5c853d022579880a12102164f158d22393349cb9ab8dd90b2fa97",
-        "predictions_sha256": "be534ca6c85ba88237054920e1135b85cef82044b9b2ccef702c04f8a4031917"
+        "train_sha256": "3ee5ea5bfb7b2c0d12e62a0dbe65c1809006d7e77158e9ca225cb9428cf6e13c",
+        "predictions_sha256": "7d9dca551c998b9e9ea2566f546567631b55a8db0ba71d99cebebd5d65ea73f4"
       },
       {
         "repeat": 2,
         "elapsed_seconds": {
-          "train": 0.40771,
-          "predict": 0.41514,
-          "judge": 0.21709
+          "train": 0.4106,
+          "predict": 0.41529,
+          "judge": 0.20999
         },
-        "train_sha256": "fc99e91c5cc5c853d022579880a12102164f158d22393349cb9ab8dd90b2fa97",
-        "predictions_sha256": "be534ca6c85ba88237054920e1135b85cef82044b9b2ccef702c04f8a4031917"
+        "train_sha256": "3ee5ea5bfb7b2c0d12e62a0dbe65c1809006d7e77158e9ca225cb9428cf6e13c",
+        "predictions_sha256": "7d9dca551c998b9e9ea2566f546567631b55a8db0ba71d99cebebd5d65ea73f4"
       }
     ]
   },
@@ -33,29 +33,29 @@
     "image_id": "sha256:b39cf364f615567159c413dd59835bdf5580e892ab2c84b6a874d8978e188005",
     "development_episodes": 31,
     "rmse_degC": {
-      "17": 0.38481032587476854,
-      "43": 0.3501206926403935
+      "17": 0.33312498010385294,
+      "43": 0.3135110686808538
     },
     "runs": [
       {
         "repeat": 1,
         "elapsed_seconds": {
-          "train": 0.4169,
-          "predict": 0.41196,
-          "judge": 0.21066
+          "train": 0.41612,
+          "predict": 0.4157,
+          "judge": 0.21145
         },
-        "train_sha256": "0140967cc6643aa607925a578f6f1fee256870439f1993a47db7acaf48cf4f90",
-        "predictions_sha256": "7c92551e2bdf84f66f03c18058a567bbdc46ff773605fc033d2f590195ce6956"
+        "train_sha256": "fc99e91c5cc5c853d022579880a12102164f158d22393349cb9ab8dd90b2fa97",
+        "predictions_sha256": "34e445001767b1b55620120cfa3315f137daad10b08754fee5a3f0183f9a5513"
       },
       {
         "repeat": 2,
         "elapsed_seconds": {
-          "train": 0.41746,
-          "predict": 0.4118,
-          "judge": 0.21046
+          "train": 0.41649,
+          "predict": 0.4145,
+          "judge": 0.21211
         },
-        "train_sha256": "0140967cc6643aa607925a578f6f1fee256870439f1993a47db7acaf48cf4f90",
-        "predictions_sha256": "7c92551e2bdf84f66f03c18058a567bbdc46ff773605fc033d2f590195ce6956"
+        "train_sha256": "fc99e91c5cc5c853d022579880a12102164f158d22393349cb9ab8dd90b2fa97",
+        "predictions_sha256": "34e445001767b1b55620120cfa3315f137daad10b08754fee5a3f0183f9a5513"
       }
     ]
   },
@@ -70,9 +70,9 @@
       {
         "repeat": 1,
         "elapsed_seconds": {
-          "train": 0.41231,
-          "predict": 0.41311,
-          "judge": 0.21647
+          "train": 0.40943,
+          "predict": 0.41112,
+          "judge": 0.21169
         },
         "train_sha256": "790bcc86fe38078c2e47dcd31a70f70f1aaedd3a3a42627d1a6119a0e3d1437f",
         "predictions_sha256": "1f89610022e1d67ff5ba63968c9d3ceea721d1220dd75fd04d6c75bfcb11b011"
@@ -80,9 +80,9 @@
       {
         "repeat": 2,
         "elapsed_seconds": {
-          "train": 0.40626,
-          "predict": 0.40668,
-          "judge": 0.2065
+          "train": 0.40802,
+          "predict": 0.41178,
+          "judge": 0.20904
         },
         "train_sha256": "790bcc86fe38078c2e47dcd31a70f70f1aaedd3a3a42627d1a6119a0e3d1437f",
         "predictions_sha256": "1f89610022e1d67ff5ba63968c9d3ceea721d1220dd75fd04d6c75bfcb11b011"

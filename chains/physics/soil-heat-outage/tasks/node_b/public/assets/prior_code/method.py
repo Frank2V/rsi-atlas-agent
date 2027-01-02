@@ -54,11 +54,35 @@ def response(top, alpha):
     return through(top, impulse(top.shape[1], alpha))
 
 
+def fluctuations(x):
+    """Remove the daily mean on the last five complete paired days."""
+    days = x[:, 48:168].reshape(len(x), 5, 24)
+    return days - days.mean(axis=2, keepdims=True)
+
+
 def predict(rows, model):
     top, mid = traces(rows)
-    wave = response(top, model["alpha"])
-    offset = (mid[:, -24:] - wave[:, 144:168]).mean(axis=1)
-    return wave[:, -24:] + offset[:, None]
+    heat = response(top, model["alpha"])
+    # Estimate the local amplitude ratio, shrinking toward 1 on flat days.
+    f, y = fluctuations(heat), fluctuations(mid)
+    scale = (np.mean(f * y, axis=(1, 2)) + 0.01) / (np.mean(f * f, axis=(1, 2)) + 0.01)
+    scale = np.clip(scale[:, None], 0.25, 2)
+    yesterday, today = heat[:, 144:168], heat[:, -24:]
+    previous_level = mid[:, -24:].mean(axis=1, keepdims=True)
+    level = today.mean(axis=1, keepdims=True) + (mid[:, -24:] - yesterday).mean(
+        axis=1, keepdims=True
+    )
+    shape = scale * (today - today.mean(axis=1, keepdims=True))
+    end = previous_level + scale * (
+        yesterday[:, -1:] - yesterday.mean(axis=1, keepdims=True)
+    )
+
+    # The last reading and the level trend carry different memory times.
+    skipped = top.shape[1] - 168 - 24
+    age = skipped + np.arange(1, 25)
+    trend = (scale - 1) * (today - yesterday).mean(axis=1, keepdims=True)
+    level += 0.5 * np.exp(-skipped / 48) * trend
+    return level + shape + (mid[:, -1:] - end) * np.exp(-age / 8)
 
 
 def calibrate(rows, y, weights):
