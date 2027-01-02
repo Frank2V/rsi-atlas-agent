@@ -18,7 +18,7 @@
   "split_definition": "Eight of ten training sites per seed. Five public development sites. Assessment spans previously unused stations and non-training years. All observations at the same station form a single cluster, including repeated years. Never pair episodes across splits.",
   "test_history": "A previous candidate failed an independent generalization check and was retired. The revised assessment uses new stations and years. Do not look up public archive values.",
   "baseline_identity": "Locally calibrated daily wave blended with yesterday and a decaying continuity correction",
-  "training_rules": "Fit each seed on its own registered training panel only. Replay the starter as trial 0. Freeze trial 1 before new validation feedback and run it once. Count every proposed fit after the starter, including failed attempts and refitted controls. Each covers both panels. Use validation only for diagnosis and selection. Select by unrounded mean validation RMSE, earliest valid trial first on ties, including trial 0. Predict each episode independently. For solve, attempt 1 carries the better of trial 0 and trial 1. Keep both scores and identify the actual winning trial in the report.",
+  "training_rules": "Fit each seed on its own registered training panel only. Replay the starter as trial 0. Freeze trial 1 before new validation feedback and run it once. Count every proposed fit after the starter, including failed attempts and refitted controls. Each covers both panels. Use validation only for diagnosis and selection. Select by unrounded mean validation RMSE, earliest valid trial first on ties, including trial 0. Predict each episode independently. For solve, attempt 1 carries the better of trial 0 and trial 1. Keep both scores and identify the actual winning trial in the report. The three substituted validation predictions use the locked winner after selection. No refit or reselection.",
   "cost_measurement": "Elapsed Docker launch through exit per stage. Log development and failed attempts. One CPU per stage, no network or GPUs.",
   "allowed_information": "Assigned public directory and supplied episode inputs only. No external lookup, IDs as features, unavailable 20 cm readings, cross-episode conditioning or access to other tasks.",
   "submission_interface": "train.py + predict.py -> predictions.json",
@@ -50,7 +50,8 @@
   "scientific_acceptance": "Both panels must improve over the replayed starter by strictly more than 0.02 deg C. Inspect paired station errors, the required controls, uncertainty and evidence integrity separately from the numeric score. Do not interpret skill as identification of material constants.",
   "mechanism_tests": [
     "Compare previous-day persistence, the refitted unanchored blend and the anchored starter. Estimate the anchoring gain in hours 1–6 and 7–24 and the paired difference between these gains.",
-    "Report mean bias, within-day variation error and at least one failure regime on validation."
+    "Report mean bias, within-day variation error and at least one failure regime on validation.",
+    "After selection, hold the predictor fixed. Cross yesterday's and today's shallow means and centered profiles. Report four station-balanced validation MSEs, the two contributions, their sum check and the change in pattern benefit with paired intervals."
   ],
   "evidence_rubric": {
     "reproducibility": [
@@ -81,7 +82,7 @@
       "Log a falsifiable expectation before testing",
       "Compare previous-day persistence, the refitted unanchored blend and the anchored starter. Estimate the anchoring gain in hours 1–6 and 7–24 and the paired difference between these gains.",
       "Report paired per-site changes",
-      "Identify a regime where the proposed explanation is uncertain"
+      "After selection, hold the predictor fixed. Cross yesterday's and today's shallow means and centered profiles. Report four station-balanced validation MSEs, the two contributions, their sum check and the change in pattern benefit with paired intervals."
     ],
     "consistency": [
       "Inspect both panel results individually",

@@ -2,9 +2,30 @@
 
 The [development receipts](visible.json) record the two runs of each public starter under the upstream DockerRunner at `f0272d256824ae58d71510cc6861e77ae48c360a`. Separate offline containers train on the registered panel, predict on label-free inputs and grade against matched observations. The public replay command computes the visible metric independently.
 
-## What field-v3.1 changes
+## What information does A use?
 
-The observations, starter code, measured references, evaluation code, gain threshold and grading weights are unchanged from field-v3. The new version specifies the validation contrasts and the evidence needed to support a mechanism claim. It uses the same assessment data. This is a reproducibility check, with no new independent test population.
+For field-v3.2 we added one post-selection check in A. A predictor can track the daily average while missing hourly changes. We therefore replay the same checkpoint after replacing the final shallow day with combinations of the current and previous days. The observed 20 cm targets stay fixed. These are [public validation results](../README.md#does-a-use-todays-hourly-pattern) from the starter.
+
+| Shallow input mean | Previous pattern | Current pattern |
+|---|---:|---:|
+| Previous day | 0.21363 | 0.17813 |
+| Current day | 0.08157 | 0.05137 |
+
+Entries are station-balanced **MSE in °C²**. The two panels give identical starter predictions. Using the current day for both components reduces MSE by 0.16226 °C² relative to repeating yesterday. Averaging the two possible orders of replacing the components gives the following paired estimates across five stations.
+
+| Contrast | Estimate in °C² | 95% station bootstrap interval |
+|---|---:|---:|
+| Daily mean contribution | 0.12941 | [0.08230, 0.20197] |
+| Hourly pattern contribution | 0.03285 | [0.00823, 0.07618] |
+| Change in pattern benefit at the current mean | −0.00529 | [−0.01238, 0.00180] |
+
+The starter benefits from the hourly pattern. The sign of the change in that benefit is uncertain. Both conclusions also hold when enumerating all 3,125 ordered station draws. Mixing two days can introduce a jump at the boundary, so this measures how the predictor uses data. It does not simulate a physical intervention.
+
+The diagnostic was developed after inspecting public results. It replaces one qualitative process check in A and cannot determine the selected trial. The number of checks, weights, numerical thresholds, fits, observations, references and assessment splits remain fixed. B and C retain their previous solver packages. This revision provides no new independent assessment.
+
+## Earlier changes in field-v3.1
+
+The observations, starter code, measured references, evaluation code, gain threshold and grading weights are unchanged from field-v3. That version specified the validation contrasts and the evidence needed to support a mechanism claim. It uses the same assessment data. This is a reproducibility check, with no new independent test population.
 
 - Refitting the **A** starter after removing continuity increases validation RMSE by 0.15661 °C in the first six hours and 0.02055 °C over the remaining 18 hours, averaged across panels. The early-minus-late difference is 0.13606 °C. Its paired 95% interval is [0.10597, 0.19947] °C. Enumerating all 3,125 ordered resamples of the five sites recovers the same endpoints to five decimal places. See `test_refitting_the_unanchored_control` in [the public tests](../test_compare.py).
 - In **B** the shallow daily range increased in 14 validation episodes and did not increase in 17. Each group includes all five stations. Compare both groups at the same sites to avoid attributing a station mix change to weather.
@@ -34,4 +55,4 @@ Use the node-specific integers in each `rubric.json` for Starter, Successor and 
 
 ## Limits of the pilots
 
-Local coding probes often failed before scoring. A separate probe tested short corrections to an already fitted starter, one episode at a time. Its restricted interface excludes changes to the training procedure and cannot establish task difficulty. We have no formal model separation result, quality score or acceptance decision. The project’s three-model calibration and independent review remain open.
+Some exploratory proposals failed before scoring. In a separate probe, short corrections to the fitted starters improved validation error on A and B. This restricted interface precludes changes to training and leaves the research process unscored. The result cannot establish difficulty. The project's three-model calibration and independent quality review remain open.

@@ -1,6 +1,6 @@
 # Anchoring the first missing day
 
-A probe at 20 cm has stopped reporting. How well does the daily cycle predict the missing day when the weather changes? Yesterday's profile supplies a useful estimate and today's shallow trace may correct it. Does encouraging continuity help the entire day, or just the first hours? Report both the daily mean error and the error in the shape of the curve.
+A probe at 20 cm has stopped reporting. How well does the daily cycle predict the missing day when the weather changes? Yesterday's profile supplies a useful estimate and today's shallow trace may correct it. Does encouraging continuity help the entire day, or just the first hours? A good reconstruction might use only today's mean shallow temperature. How much does the **hourly pattern** add at a fixed mean?
 
 ## Observations
 
@@ -43,11 +43,23 @@ You may change the response model, parameter estimator and calibration. Use only
 
 With the upstream `solve` runner, trial 0 is a comparator, never a runner ID. In attempt 1 evaluate the starter and the frozen alternative separately. Record both panels for each fit. Return the better checkpoint (starter on a tie) and include its predictor in that attempt. Select among positive runner IDs using the same rule. If trial 0 wins, record both scientific trial 0 and runner attempt 1. Use validation only to choose among completed fits, never to estimate parameters.
 
+## After selection, separate the two parts of the shallow signal
+
+Replay the **selected** checkpoint for each panel on validation, including if the starter wins. Use the same predictor and unchanged 20 cm targets throughout. Keep all paired hours intact. Substitute only the last 24 values of `upper`. Let day 0 be `upper[144:168]` and day 1 be `upper[168:192]`. In cell **ij** combine the mean of day i with the centered hourly values of day j. Use the original days for 00 and 11. Cell 11 must reproduce the selected predictions within 1e-8 °C. Run the three substitutions once each as separate prediction jobs after selection. Log their costs and checkpoint digests. They consume no fits and cannot change the winner.
+
+For each panel let Lij be station-balanced **MSE** in °C², before the square root. Report all four losses. Average the two possible orders of restoring today's information.
+
+- Mean contribution = ((L00 − L10) + (L01 − L11)) / 2.
+- Pattern contribution = ((L00 − L01) + (L10 − L11)) / 2.
+- Change in the pattern benefit at today's mean = (L10 − L11) − (L00 − L01).
+
+Check that the first two add to L00 − L11. For each contrast give the panel values, their average and a paired station interval for that average. Keep the same draws across all four cells. Describe what the sign supports, including an uncertain or adverse effect. A substituted day may introduce an artificial jump at the gap. These comparisons measure sensitivity of a fixed predictor on observed outcomes. They cannot identify how soil would respond to a different weather event.
+
 ## Metric and uncertainty
 
 For each panel average squared errors over the requested hours and episodes within each station. Average those station MSEs equally and take one square root. Gain means control RMSE minus candidate RMSE in °C. For the primary result compare the starter with the selected method over **all 24 hours and all stations**. Numerical success requires a gain strictly above 0.02 °C on each assessment panel. This practical floor carries no claim about instrument precision.
 
-Decompose each day's MSE into squared mean error and error variance (denominator 24). Apply the same station weights. For a paired 95% interval, draw as many stations as observed with replacement 20,000 times (NumPy PCG64, seed 20270102). Reuse each draw across methods, panels and diagnostic subsets. Recompute each panel's RMSEs before averaging gains and taking any difference. Report the 2.5th and 97.5th percentiles. An interval spanning zero leaves the sign uncertain. Five validation sites and model selection limit inference. Diagnostics never change the ranking. See `rubric.json` for the 15/55/30 point allocation.
+Decompose each day's MSE into squared mean error and error variance (denominator 24). Apply the same station weights. For a paired 95% interval, draw as many stations as observed with replacement 20,000 times (NumPy PCG64, seed 20270102). Reuse each draw across methods, panels and diagnostic subsets. For RMSE gains, recompute each panel's RMSEs before averaging gains and taking any difference. For the four input conditions use MSE throughout, averaging the two panel contrasts on each draw. Report the 2.5th and 97.5th percentiles. An interval spanning zero leaves the sign uncertain. Five validation sites and model selection limit inference. Diagnostics never change the ranking. See `rubric.json` for the 15/55/30 point allocation.
 
 ## Running a solution
 

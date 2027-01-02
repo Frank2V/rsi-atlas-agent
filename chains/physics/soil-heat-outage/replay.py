@@ -7,6 +7,7 @@ import math
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -41,6 +42,13 @@ def verify(node):
         or required not in protocol["evidence_rubric"]["mechanism"]
     ):
         raise ValueError("Inconsistent mechanism test")
+    if rubric["node"] == "a":
+        post = rubric["post_selection_test"]
+        if (
+            post not in protocol["mechanism_tests"]
+            or post not in protocol["evidence_rubric"]["mechanism"]
+        ):
+            raise ValueError("Inconsistent post-selection test")
     groups = []
     for split in ("train", "validation"):
 
@@ -156,7 +164,7 @@ def stage_inputs(public, root):
         f.chmod(0o755 if f.is_dir() else 0o644)
 
 
-def replay(letter, public, image, save_to=None):
+def replay(letter, public, image, save_to=None, forcing=False):
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         stage_inputs(public, root)
@@ -167,18 +175,23 @@ def replay(letter, public, image, save_to=None):
             trained,
             "/program/train.py",
         )
+
+        def predict(source, target):
+            run(
+                image,
+                {
+                    "public": root / "predict",
+                    "program": root / "program",
+                    "trained": trained,
+                    "inputs": source,
+                },
+                target,
+                "/program/predict.py",
+            )
+            return target / "predictions.json"
+
         predicted = root / "predictions"
-        run(
-            image,
-            {
-                "public": root / "predict",
-                "program": root / "program",
-                "trained": trained,
-                "inputs": root / "inputs",
-            },
-            predicted,
-            "/program/predict.py",
-        )
+        original = predict(root / "inputs", predicted)
         raw = run(
             image,
             {"public": root / "score", "predictions": predicted},
@@ -197,7 +210,34 @@ def replay(letter, public, image, save_to=None):
             raise ValueError(f"Replay drift in {letter}, got {scores}")
         if save_to is not None:
             with (save_to / f"{letter}.json").open("xb") as f:
-                f.write((predicted / "predictions.json").read_bytes())
+                f.write(original.read_bytes())
+            if forcing:
+                from forcing import CELLS, inputs
+
+                inputs(public, root / "days")
+                out = save_to / "forcing"
+                out.mkdir()
+                receipt = {
+                    "image": image,
+                    "checkpoint_sha256": digest(trained / "model.json"),
+                    "selected_sha256": digest(original),
+                    "cells": {},
+                }
+                for cell in CELLS:
+                    source = root / "days" / cell
+                    start = time.monotonic()
+                    result = predict(source, root / cell)
+                    receipt["cells"][cell] = {
+                        "seconds": time.monotonic() - start,
+                        "inputs_sha256": digest(source / "inputs.json"),
+                        "predictions_sha256": digest(result),
+                    }
+                    if cell == "11" and digest(result) != digest(original):
+                        raise ValueError("The observed starter replay changed")
+                    shutil.copyfile(result, out / f"{cell}.json")
+                (save_to / "forcing-receipt.json").write_text(
+                    json.dumps(receipt, indent=2) + "\n"
+                )
         print(letter, raw.strip())
 
 
@@ -236,7 +276,14 @@ def main():
         type=Path,
         help="New directory for verified validation predictions (a.json, b.json, c.json)",
     )
+    parser.add_argument(
+        "--forcing",
+        action="store_true",
+        help="Replay four A input conditions from one fit. Requires a --save-to directory.",
+    )
     args = parser.parse_args()
+    if args.forcing and (args.node != "a" or args.save_to is None):
+        parser.error("--forcing needs node a and --save-to")
     nodes = "abc" if args.node == "all" else args.node
     checked = {n: verify(HERE / "tasks" / ("node_" + n)) for n in nodes}
     if args.node == "all":
@@ -259,7 +306,7 @@ def main():
         if args.verify_only:
             print(n, "verified")
         else:
-            replay(n, public, image, args.save_to)
+            replay(n, public, image, args.save_to, args.forcing)
 
 
 if __name__ == "__main__":

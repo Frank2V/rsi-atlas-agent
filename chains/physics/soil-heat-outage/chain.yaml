@@ -1,5 +1,5 @@
 id: soil-heat-outage
-version: field-v3.1
+version: field-v3.2
 domain: physics
 question: How well does a calibrated thermal response recover the terminal day at 20 cm as the outage length and observed boundaries change?
 unit: degC

@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+
 from compare import (
     compare,
     contrast,
@@ -16,6 +17,7 @@ from compare import (
     range_increased,
     station_errors,
 )
+from forcing import CELLS, effects, inputs, score, substitute
 from replay import stage_inputs, verify, verify_coverage
 
 
@@ -327,6 +329,138 @@ class TestPhysicalControls(unittest.TestCase):
         target = 14 + 4 * np.exp(-q) * np.sin(phase - q)
         result = m.daily([{"upper": upper, "history": target[:168]}], {"alpha": alpha})
         np.testing.assert_allclose(result[0], target[168:], rtol=0, atol=1.0e-10)
+
+
+class TestShallowSignal(unittest.TestCase):
+    def test_only_last_day_changes(self):
+        sample = {
+            "upper": [0] * 144 + [2, 4] * 12 + [4, 10] * 12,
+            "history": [6] * 168,
+            "sample_id": "one",
+        }
+        initial = json.dumps(sample)
+        for key, day in {
+            "00": [2, 4],
+            "10": [6, 8],
+            "01": [0, 6],
+            "11": [4, 10],
+        }.items():
+            result = substitute(sample, key)
+            self.assertEqual(
+                result, {**sample, "upper": sample["upper"][:168] + day * 12}
+            )
+        self.assertEqual(json.dumps(sample), initial)
+        with self.assertRaises(ValueError):
+            substitute({**sample, "upper": [1] * 336}, "11")
+
+    def test_input_directory_contains_only_label_free_rows(self):
+        public = Path(__file__).parent / "tasks/node_a/public"
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td) / "days"
+            inputs(public, folder)
+            self.assertEqual(
+                {
+                    p.relative_to(folder).as_posix()
+                    for p in folder.rglob("*")
+                    if p.is_file()
+                },
+                {f"{c}/inputs.json" for c in CELLS},
+            )
+            rows = json.loads((public / "assets/validation.json").read_text())
+            self.assertEqual(json.loads((folder / "11/inputs.json").read_text()), rows)
+            for c in CELLS:
+                data = json.loads((folder / c / "inputs.json").read_text())
+                self.assertEqual(set(data), {"samples"})
+                for x, original in zip(data["samples"], rows["samples"], strict=True):
+                    self.assertEqual(set(x), {"upper", "history", "sample_id"})
+                    y = np.array(x["upper"][-24:])
+                    old, new = np.array(original["upper"][-48:]).reshape(2, 24)
+                    level = (old, new)[int(c[0])]
+                    wave = (old, new)[int(c[1])]
+                    self.assertAlmostEqual(y.mean(), level.mean())
+                    np.testing.assert_allclose(
+                        y - y.mean(), wave - wave.mean(), atol=1e-12, rtol=0
+                    )
+
+    def test_adverse_and_order_dependent_changes(self):
+        # Level improves at both patterns. The pattern helps only at the new mean.
+        d = effects({k: np.full((2, 3), v) for k, v in zip(CELLS, [9, 4, 16, 1])})
+        self.assertEqual(d["mean_contribution"]["average"], 10)
+        self.assertEqual(d["pattern_contribution"]["average"], -2)
+        self.assertEqual(d["change_in_pattern_benefit"]["average"], 10)
+        self.assertEqual(d["change_in_pattern_benefit"]["paired_95_interval"], [10, 10])
+
+    def test_draws_pair_cells_and_panels(self):
+        x = np.array([[4, 9, 16], [16, 9, 4]])
+        y = x[::-1]
+        d = effects({"00": x, "10": y, "01": x, "11": y})
+        for k in (
+            "mean_contribution",
+            "pattern_contribution",
+            "change_in_pattern_benefit",
+        ):
+            self.assertEqual(d[k]["paired_95_interval"], [0, 0])
+        with self.assertRaises(ValueError):
+            effects({"00": x, "10": x, "01": x})
+        with self.assertRaises(ValueError):
+            effects(
+                {"00": x, "10": x, "01": x, "11": np.full_like(x, np.nan, dtype=float)}
+            )
+
+    def test_observed_replay_matches_selected_by_id(self):
+        public = Path(__file__).parent / "tasks/node_a/public"
+        obs = json.loads((public / "assets/validation_targets.json").read_text())[
+            "labels"
+        ]
+        rows = [
+            {"seed": s, "sample_id": k, "prediction": v["target"]}
+            for s in (17, 43)
+            for k, v in obs.items()
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td)
+            selected = folder / "selected.json"
+            selected.write_text(json.dumps({"records": rows}))
+            for cell in CELLS:
+                (folder / (cell + ".json")).write_text(
+                    json.dumps({"records": rows[::-1]})
+                )
+            self.assertEqual(
+                score(public, folder, selected)["mean_contribution"]["average"], 0
+            )
+            rows[0]["prediction"][0] += 2e-8
+            (folder / "11.json").write_text(json.dumps({"records": rows}))
+            with self.assertRaisesRegex(ValueError, "Observed replay"):
+                score(public, folder, selected)
+
+    def test_public_starter_from_one_fit_per_panel(self):
+        public = Path(__file__).parent / "tasks/node_a/public"
+        m = TestPhysicalControls.program("a")
+
+        def read(file):
+            return json.loads((public / "assets" / (file + ".json")).read_text())
+
+        train = read("train")["samples"]
+        validation = read("validation")["samples"]
+        labels = read("train_targets")["labels"]
+        truth = read("validation_targets")["labels"]
+        target = np.array([truth[r["sample_id"]]["target"] for r in validation])
+        sites = [truth[r["sample_id"]]["site"] for r in validation]
+        models = [m.fit(train, labels, seed) for seed in (17, 43)]
+        loss = {}
+        for key in CELLS:
+            x = [substitute(row, key) for row in validation]
+            errors = np.stack([m.predict(x, model) - target for model in models])
+            loss[key] = station_errors(errors, sites)[:, :, 0]
+        d = effects(loss)
+        self.assertAlmostEqual(d["mean_contribution"]["average"], 0.12940921, places=7)
+        self.assertAlmostEqual(
+            d["pattern_contribution"]["average"], 0.03285054, places=7
+        )
+        change = d["change_in_pattern_benefit"]
+        self.assertAlmostEqual(change["average"], -0.00529141, places=7)
+        self.assertLess(change["paired_95_interval"][0], 0)
+        self.assertGreater(change["paired_95_interval"][1], 0)
 
 
 if __name__ == "__main__":

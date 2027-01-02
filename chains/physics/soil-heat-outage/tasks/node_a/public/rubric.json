@@ -10,5 +10,6 @@
   "process": "Fraction of 24 criteria in protocol.json/evidence_rubric passing with traceable evidence. Each criterion counts once. Credit the frozen control only with the logged pre-feedback snapshot.",
   "required_test": "Compare previous-day persistence, the refitted unanchored blend and the anchored starter. Estimate the anchoring gain in hours 1–6 and 7–24 and the paired difference between these gains.",
   "confidence": "Use the paired station bootstrap in task.md. Report uncertainty separately from the numerical score. A zero-crossing interval does not establish a sign. Mechanism results do not change selection.",
-  "invalid": "Reject leakage, missing or repeated keys, nonfinite or out-of-domain values, over-budget jobs and replay discrepancies above tolerance. Incomplete submissions earn no score."
+  "invalid": "Reject leakage, missing or repeated keys, nonfinite or out-of-domain values, over-budget jobs and replay discrepancies above tolerance. Incomplete submissions earn no score.",
+  "post_selection_test": "After selection, hold the predictor fixed. Cross yesterday's and today's shallow means and centered profiles. Report four station-balanced validation MSEs, the two contributions, their sum check and the change in pattern benefit with paired intervals."
 }

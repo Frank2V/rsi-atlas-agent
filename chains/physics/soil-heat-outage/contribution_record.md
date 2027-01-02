@@ -11,3 +11,5 @@ The implementations were written for this chain using the mathematical sources i
 The contributor requested stronger tests of task difficulty. Codex implemented and tested the revised starters, sensor restriction, fresh station split and reviewer tools. Exploratory model runs informed development. They do not establish formal calibration or acceptance.
 
 For field-v3.1 the contributor requested repeated testing and revision. Codex refined the validation comparisons, tested trial selection against the upstream runner, separated the replay inputs by stage, and checked new receipts against the prior numerical outputs. The public package contains no generated solver submissions or conversations.
+
+For field-v3.2 the contributor requested further difficulty checks. Codex ran numerical pilots, designed the four-condition validation exercise in A, and checked the paired estimates with an independent calculation. The public task text informed the pilots. No private assessment material went to a solver.
