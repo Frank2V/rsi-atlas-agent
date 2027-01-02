@@ -3,29 +3,29 @@
     "image_id": "sha256:b39cf364f615567159c413dd59835bdf5580e892ab2c84b6a874d8978e188005",
     "development_episodes": 32,
     "rmse_degC": {
-      "17": 0.22664790143776137,
-      "43": 0.22664790143776137
+      "17": 0.173969538374491,
+      "43": 0.164488633714673
     },
     "runs": [
       {
         "repeat": 1,
         "elapsed_seconds": {
-          "train": 0.41458,
-          "predict": 0.40866,
-          "judge": 0.20879
+          "train": 0.41011,
+          "predict": 0.40891,
+          "judge": 0.205
         },
-        "train_sha256": "3ee5ea5bfb7b2c0d12e62a0dbe65c1809006d7e77158e9ca225cb9428cf6e13c",
-        "predictions_sha256": "7d9dca551c998b9e9ea2566f546567631b55a8db0ba71d99cebebd5d65ea73f4"
+        "train_sha256": "2656e1d9001f0e49efd6de51d7f630d86a24cfb05cd58a4de1fa30ada9de17d0",
+        "predictions_sha256": "b3c45f7ed5174217f63af13f6f7664440902bd40fe44b6a95b1f2c1e13f70855"
       },
       {
         "repeat": 2,
         "elapsed_seconds": {
-          "train": 0.4172,
-          "predict": 0.40731,
-          "judge": 0.20991
+          "train": 0.4082,
+          "predict": 0.40737,
+          "judge": 0.20714
         },
-        "train_sha256": "3ee5ea5bfb7b2c0d12e62a0dbe65c1809006d7e77158e9ca225cb9428cf6e13c",
-        "predictions_sha256": "7d9dca551c998b9e9ea2566f546567631b55a8db0ba71d99cebebd5d65ea73f4"
+        "train_sha256": "2656e1d9001f0e49efd6de51d7f630d86a24cfb05cd58a4de1fa30ada9de17d0",
+        "predictions_sha256": "b3c45f7ed5174217f63af13f6f7664440902bd40fe44b6a95b1f2c1e13f70855"
       }
     ]
   },

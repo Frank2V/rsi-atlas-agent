@@ -2,24 +2,19 @@
 
 import argparse
 import json
-import statistics
 from pathlib import Path
 
 CELLS = ("00", "10", "01", "11")
 
 
 def substitute(row, cell):
-    """First digit selects the daily mean. Second digit selects the pattern."""
+    """The two bits select observed (1) or previous-day (0) half-days."""
     if cell not in CELLS or len(row["upper"]) != 192:
-        raise ValueError("Expected a two-day contrast on node A")
-    trace = row["upper"]
-    days = (trace[144:168], trace[168:192])
-    i, j = map(int, cell)
-    day = days[j]
-    if i != j:
-        shift = statistics.fmean(days[i]) - statistics.fmean(day)
-        day = [value + shift for value in day]
-    return {**row, "upper": trace[:168] + day}
+        raise ValueError("Expected a two-part day on node A")
+    src = row["upper"]
+    early = src[168:180] if cell[0] == "1" else src[144:156]
+    late = src[180:192] if cell[1] == "1" else src[156:168]
+    return {**row, "upper": src[:168] + early + late}
 
 
 def inputs(public, directory):
@@ -55,19 +50,17 @@ def effects(losses):
     ):
         raise ValueError("Expected finite MSEs for two panels and paired stations")
 
-    old, level, pattern, observed = values
-    mean_gain = ((old - level) + (pattern - observed)) / 2
-    pattern_gain = ((old - pattern) + (level - observed)) / 2
-    interaction = (level - observed) - (old - pattern)
-    if not np.allclose(mean_gain + pattern_gain, old - observed, rtol=0, atol=1e-10):
-        raise ValueError("Contributions do not recover the reduction in MSE")
+    repeated, early, late, observed = values
+    with_late = late - observed
+    without_late = repeated - early
 
     # All contrasts are linear in station MSE. Pair them before resampling.
-    indices = draws(old.shape[1])
+    indices = draws(repeated.shape[1])
 
     def report(change):
         return {
             "panels": change.mean(axis=1).tolist(),
+            "by_station": change.mean(axis=0).tolist(),
             "average": float(change.mean()),
             "paired_95_interval": interval(change.mean(axis=0)[indices].mean(axis=1)),
         }
@@ -75,9 +68,10 @@ def effects(losses):
     return {
         "units": "degC^2",
         "panel_mse": {k: losses[k].mean(axis=1).tolist() for k in CELLS},
-        "mean_contribution": report(mean_gain),
-        "pattern_contribution": report(pattern_gain),
-        "change_in_pattern_benefit": report(interaction),
+        "hours": [13, 24],
+        "early_gain_with_late": report(with_late),
+        "early_gain_without_late": report(without_late),
+        "difference": report(with_late - without_late),
     }
 
 
@@ -88,17 +82,33 @@ def score(public, directory, selected):
 
     # episodes validates the entire key set and aligns rows by seed and ID.
     reference, sites, _ = episodes(public, selected)
-    losses = {}
+    losses, first = {}, {}
     for key in CELLS:
         errors, _, _ = episodes(public, directory / f"{key}.json")
         if key == "11" and not np.allclose(reference, errors, rtol=0, atol=1e-8):
             raise ValueError("Observed replay differs from the selected predictions")
-        losses[key] = station_errors(errors, sites)[:, :, 0]
-    return effects(losses)
+        first[key] = errors[:, :, :12]
+        losses[key] = station_errors(errors[:, :, 12:], sites)[:, :, 0]
+    for a, b in (("00", "01"), ("10", "11")):
+        if not np.allclose(first[a], first[b], rtol=0, atol=1e-8):
+            raise ValueError("Later information changed an earlier estimate")
+    return {"station_order": sorted(set(sites)), **effects(losses)}
+
+
+def check_issues(public, directory, selected, driver):
+    """Check a frozen submission's driver, full results and shorter outputs."""
+    from compare import episodes
+    from replay import check_prefix, digest
+
+    if digest(driver) != digest(public / "assets/prior_code/predict.py"):
+        raise ValueError("The submitted prediction driver has changed")
+    episodes(public, selected)
+    for h in range(1, 24):
+        check_prefix(selected, directory / f"{h}.json", h)
 
 
 def main():
-    from replay import verify
+    from replay import prefix_inputs, verify
 
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -106,12 +116,23 @@ def main():
     measure = commands.add_parser("score")
     measure.add_argument("predictions", type=Path)
     measure.add_argument("selected", type=Path)
+    commands.add_parser("prefix-inputs").add_argument("destination", type=Path)
+    issues = commands.add_parser("check-prefixes")
+    issues.add_argument("predictions", type=Path)
+    issues.add_argument("selected", type=Path)
+    issues.add_argument("driver", type=Path)
     args = parser.parse_args()
     public = verify(Path(__file__).resolve().parent / "tasks/node_a")
-    if args.command == "inputs":
+    if args.command in {"inputs", "prefix-inputs"}:
         if args.destination.resolve().is_relative_to(public.parents[1]):
             parser.error("Write outside tasks/")
-        inputs(public, args.destination)
+        if args.command == "inputs":
+            inputs(public, args.destination)
+        else:
+            prefix_inputs(public / "assets/validation.json", args.destination)
+    elif args.command == "check-prefixes":
+        check_issues(public, args.predictions, args.selected, args.driver)
+        print("Verified the fixed driver and all 23 prefixes")
     else:
         result = score(public, args.predictions, args.selected)
         print(json.dumps(result, indent=2, allow_nan=False))

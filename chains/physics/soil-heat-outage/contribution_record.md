@@ -13,3 +13,5 @@ The contributor requested stronger tests of task difficulty. Codex implemented a
 For field-v3.1 the contributor requested repeated testing and revision. Codex refined the validation comparisons, tested trial selection against the upstream runner, separated the replay inputs by stage, and checked new receipts against the prior numerical outputs. The public package contains no generated solver submissions or conversations.
 
 For field-v3.2 the contributor requested further difficulty checks. Codex ran numerical pilots, designed the four-condition validation exercise in A, and checked the paired estimates with an independent calculation. The public task text informed the pilots. No private assessment material went to a solver.
+
+For field-v4 the contributor requested a harder scientific question at unchanged scoring thresholds and a comparison across models. Codex designed and tested the hourly protocol, response model, predictor checks and paired diagnostics. The public development results informed the design. The evaluation population is reused. The contributor and reviewers still need to assess the scientific interpretation.

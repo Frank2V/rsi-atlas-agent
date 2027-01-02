@@ -32,36 +32,44 @@ def fit(rows, labels, seed):
     return calibrate(samples, y, weights)
 
 
-def daily(rows, model):
-    top, mid = traces(rows)
-    omega = 2 * np.pi / 24
-    phase = omega * np.arange(24)
-    # For a sinusoid, propagation over 0.15 m gives attenuation exp(-q)
-    # and q radians of phase lag. Alpha in mm^2/s, time in hours.
-    q = 0.15 * np.sqrt(omega / (2 * 0.0036 * model["alpha"]))
-    day = top[:, -24:]
-    first = (day @ np.exp(-1j * phase)) / 12
-    dc = day.mean(axis=1) + (mid - top[:, :168]).mean(axis=1)
-    # Estimate the daily transfer from complete prior days.
-    shallow = top[:, :168].reshape(-1, 7, 24)
-    deep = mid.reshape(-1, 7, 24)
-    u = (shallow @ np.exp(-1j * phase)) / 12
-    z = (deep @ np.exp(-1j * phase)) / 12
-    prior = np.exp(-q - 1j * q)
-    local = ((np.conj(u) * z).mean(1) + prior) / ((np.abs(u) ** 2).mean(1) + 1)
-    return dc[:, None] + np.real((local * first)[:, None] * np.exp(1j * phase))
+def curve(upper, history, model, *, initial=True):
+    """One relaxation time shared across sites, one gain per paired week."""
+    decay = np.exp(-1.0 / model["hours"])
+    shallow = upper[:, 24:] - upper[:, :-24]
+    deep = history[:, 24:] - history[:, :-24]
+
+    # Estimate the response on the paired period only. Discard the first
+    # day of the filter trace to reduce dependence on its initial condition.
+    filtered = shallow[:, :144].copy()
+    for i in range(1, 144):
+        filtered[:, i] = decay * filtered[:, i - 1] + (1 - decay) * filtered[:, i]
+    x = filtered[:, 24:]
+    gain = ((x * deep[:, 24:]).sum(axis=1) + 1) / ((x * x).sum(axis=1) + 1)
+
+    # Evolve the change relative to the same hour on the previous day.
+    state = deep[:, -1] if initial else np.zeros(len(deep))
+    result = []
+    for h, delta in enumerate(shallow[:, 144:].T):
+        state = decay * state + (1 - decay) * gain * delta
+        result.append(history[:, 144 + h] + state)
+    return np.stack(result, axis=1)
+
+
+def predict_now(upper, history, model):
+    """One estimate per episode, issued at the end of the last supplied hour."""
+    return curve(upper, history, model)[:, -1]
 
 
 def predict(rows, model):
-    """Blend a daily wave with persistence and anchor it at the last reading."""
-    _, mid = traces(rows)
-    previous = mid[:, -24:]
-    blend = (daily(rows, model) + previous) / 2
-    mismatch = previous[:, -1:] - blend[:, :1]
-    age = np.arange(1, 25)
-    return blend + mismatch * np.exp(-age / 6)
+    """Batched training shortcut. The submission driver issues one hour at a time."""
+    return curve(*traces(rows), model)
 
 
-def calibrate(rows, y, weights):
-    trials = [{"alpha": float(k)} for k in np.geomspace(0.08, 2.0, 22)]
-    return min(trials, key=lambda m: loss(predict(rows, m) - y, weights))
+def calibrate(rows, y, weights, *, initial=True):
+    upper, history = traces(rows)
+    grid = [{"hours": float(h)} for h in np.geomspace(1, 48, 24)]
+
+    def score(trial):
+        return loss(curve(upper, history, trial, initial=initial) - y, weights)
+
+    return min(grid, key=score)

@@ -2,9 +2,14 @@
 
 import json
 import os
+import sys
+from importlib import import_module
 from pathlib import Path
 
-import method
+# The upstream solver puts helpers under code/. The standalone starter
+# keeps method.py beside these two entry points.
+sys.path.insert(0, str(Path(__file__).resolve().parent / "code"))
+method = import_module("method")
 
 
 def main():

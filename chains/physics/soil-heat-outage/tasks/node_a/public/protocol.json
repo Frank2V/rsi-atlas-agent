@@ -14,13 +14,13 @@
   "direction": "minimize",
   "minimum_reference_gain": 0.02,
   "replay_tolerance": 1e-08,
-  "data_definition": "USCRN Hourly02. Visible data are from 2023. Reserved observations are from other years and sites. upper is 5 cm for 192 hourly values, history is 20 cm for 168 hours. Recover the last 24 hours at 20 cm in deg C.",
+  "data_definition": "USCRN Hourly02, visible 2023. Seven paired days and 24 hourly estimates in deg C. At hour h = 1,...,24 use only upper[:168+h] at 5 cm and history[:168] at 20 cm to estimate 20 cm at index 167+h.",
   "split_definition": "Eight of ten training sites per seed. Five public development sites. Assessment spans previously unused stations and non-training years. All observations at the same station form a single cluster, including repeated years. Never pair episodes across splits.",
   "test_history": "A previous candidate failed an independent generalization check and was retired. The revised assessment uses new stations and years. Do not look up public archive values.",
-  "baseline_identity": "Locally calibrated daily wave blended with yesterday and a decaying continuity correction",
-  "training_rules": "Fit each seed on its own registered training panel only. Replay the starter as trial 0. Freeze trial 1 before new validation feedback and run it once. Count every proposed fit after the starter, including failed attempts and refitted controls. Each covers both panels. Use validation only for diagnosis and selection. Select by unrounded mean validation RMSE, earliest valid trial first on ties, including trial 0. Predict each episode independently. For solve, attempt 1 carries the better of trial 0 and trial 1. Keep both scores and identify the actual winning trial in the report. The three substituted validation predictions use the locked winner after selection. No refit or reselection.",
+  "baseline_identity": "Day-over-day temperature changes with pooled relaxation time, local gain and observed initial departure",
+  "training_rules": "Fit each seed on its own registered training panel only. Replay the starter as trial 0. Freeze trial 1 before new validation feedback and run it once. Count every proposed fit after the starter, including failed attempts and refitted controls. Each covers both panels. Use validation only for diagnosis and selection. Select by unrounded mean validation RMSE, earliest valid trial first on ties, including trial 0. Predict each episode independently. For solve, attempt 1 carries the better of trial 0 and trial 1. Keep both scores and identify the actual winning trial in the report. Run the three substitutions and prefix replays after selection only. No refit or reselection.",
   "cost_measurement": "Elapsed Docker launch through exit per stage. Log development and failed attempts. One CPU per stage, no network or GPUs.",
-  "allowed_information": "Assigned public directory and supplied episode inputs only. No external lookup, IDs as features, unavailable 20 cm readings, cross-episode conditioning or access to other tasks.",
+  "allowed_information": "Assigned public directory and supplied episode inputs only. No external lookup, IDs as features, unavailable 20 cm readings, cross-episode conditioning or access to other tasks. No future upper readings for an earlier estimate. Use the unchanged issue-time prediction driver and a stateless predictor.",
   "submission_interface": "train.py + predict.py -> predictions.json",
   "train_budget": {
     "seconds": 60,
@@ -49,9 +49,9 @@
   "maximum_experiments": 6,
   "scientific_acceptance": "Both panels must improve over the replayed starter by strictly more than 0.02 deg C. Inspect paired station errors, the required controls, uncertainty and evidence integrity separately from the numeric score. Do not interpret skill as identification of material constants.",
   "mechanism_tests": [
-    "Compare previous-day persistence, the refitted unanchored blend and the anchored starter. Estimate the anchoring gain in hours 1–6 and 7–24 and the paired difference between these gains.",
+    "Compare previous-day persistence, the refitted zero-initial-state control and the starter. Contrast the initialization gains in hours 1–6 and 7–24 with a paired interval.",
     "Report mean bias, within-day variation error and at least one failure regime on validation.",
-    "After selection, hold the predictor fixed. Cross yesterday's and today's shallow means and centered profiles. Report four station-balanced validation MSEs, the two contributions, their sum check and the change in pattern benefit with paired intervals."
+    "Replay the frozen winner with observed or repeated shallow temperatures in each half. Report four second-half MSEs, both delayed benefits and their paired difference. Check first-half invariance."
   ],
   "evidence_rubric": {
     "reproducibility": [
@@ -69,7 +69,7 @@
     "problem_verification": [
       "Define the hours unavailable at the failed sensor",
       "Report a worsening prediction or document the search if none worsened",
-      "Show sample-order invariance",
+      "Show sample-order invariance and exact issue-time access by replaying all 23 shorter prefixes within tolerance.",
       "Justify the effect threshold in deg C without claiming sensor precision"
     ],
     "cost": [
@@ -80,9 +80,9 @@
     ],
     "mechanism": [
       "Log a falsifiable expectation before testing",
-      "Compare previous-day persistence, the refitted unanchored blend and the anchored starter. Estimate the anchoring gain in hours 1–6 and 7–24 and the paired difference between these gains.",
+      "Compare previous-day persistence, the refitted zero-initial-state control and the starter. Contrast the initialization gains in hours 1–6 and 7–24 with a paired interval.",
       "Report paired per-site changes",
-      "After selection, hold the predictor fixed. Cross yesterday's and today's shallow means and centered profiles. Report four station-balanced validation MSEs, the two contributions, their sum check and the change in pattern benefit with paired intervals."
+      "Replay the frozen winner with observed or repeated shallow temperatures in each half. Report four second-half MSEs, both delayed benefits and their paired difference. Check first-half invariance."
     ],
     "consistency": [
       "Inspect both panel results individually",

@@ -5,7 +5,8 @@
     "predict.py",
     "README.md",
     "report.md",
-    "submission_identity.json"
+    "submission_identity.json",
+    "code/method.py"
   ],
   "training_output": "model.json",
   "prediction_file": "predictions.json",
@@ -17,5 +18,6 @@
     "sample_id": "supplied string",
     "prediction": "24 finite numbers in [-80,80] deg C in chronological order"
   },
-  "cardinality": "Exactly one per panel and sample. No duplicate keys, extra fields, flags or submitted scores. UTF-8 JSON up to 8 MiB."
+  "cardinality": "Exactly one per panel and sample. No duplicate keys, extra fields, flags or submitted scores. UTF-8 JSON up to 8 MiB.",
+  "driver": "Copy predict.py unchanged. For issue h, predict_now receives only the first 168+h shallow readings. Prefix audit outputs have h values and are never scored as submissions."
 }

@@ -1,16 +1,16 @@
-# Anchoring the first missing day
+# How long does a shallow temperature change matter at depth?
 
-A probe at 20 cm has stopped reporting. How well does the daily cycle predict the missing day when the weather changes? Yesterday's profile supplies a useful estimate and today's shallow trace may correct it. Does encouraging continuity help the entire day, or just the first hours? A good reconstruction might use only today's mean shallow temperature. How much does the **hourly pattern** add at a fixed mean?
+A 20 cm thermometer goes offline. A 5 cm probe still reports once an hour. At the end of each hour issue the missing 20 cm reading using only the data available then. Can yesterday's departure from the usual daily cycle explain the start of the outage? Do changes measured in the first half of the outage still help in the second half, once more recent measurements arrive?
 
 ## Observations
 
-Each episode starts with 168 hours of simultaneous measurements. The 20 cm probe then stops. Use the full traces from the working probes, including the requested day. The problem is retrospective. There are no observations at 20 cm after index 167.
+There are 168 paired hours followed by 24 hours of 5 cm readings alone. Hour h of the outage runs from 1 through 24. At issue time h you receive `history[0:168]` and `upper[0:168+h]`. Predict the value at zero-based index 167 + h. Never revise an earlier estimate. The stored file contains the whole series for replay. The fixed driver supplies a **fresh prefix** at each issue time.
 
-| Field | Depth | Zero-based indices, inclusive |
+| Field | Depth | Zero-based indices available at h |
 |---|---|---|
 | `history` | 20 cm | 0–167 |
-| `upper` | 5 cm | 0–191 |
-| **Predict** | **20 cm** | **168–191** |
+| `upper` | 5 cm | 0 through 167 + h |
+| **Predict** | **20 cm** | **167 + h only** |
 
 The source is Palecki et al. (2013), [USCRN Products](https://doi.org/10.7289/V5H13007), NOAA NCEI, Hourly02, visible 2023 subset accessed 2027-01-01. The evaluation also tests transfer to other years. [Bell et al. (2013)](https://doi.org/10.1175/JHM-D-12-0146.1) describes the network's soil observations. The supplied numbers are observations in °C. The outages are imposed for evaluation. Sensor error and site variation remain. These derived exercises carry no NOAA endorsement.
 
@@ -18,17 +18,17 @@ At a given station in a given year, each episode occupies a distinct 15-day slot
 
 ## Starting point
 
-Horton, Wierenga & Nielsen (1983), [Evaluation of Methods for Determining the Apparent Thermal Diffusivity of Soil Near the Surface](https://doi.org/10.2136/sssaj1983.03615995004700010005x), abstract and pp. 25–32. The paper evaluates ways to estimate apparent diffusivity from temperature records. We retain a single daily Fourier mode and use training stations to fit its prior. We neither reuse the reported parameters nor assume that the daily mean has reached equilibrium.
+Heat propagation can attenuate and delay a daily wave. [Holmes et al., equations 9–11](https://doi.org/10.1029/2007WR005994) study this with temperature measured at one depth. [Horton et al.](https://doi.org/10.2136/sssaj1983.03615995004700010005x) compare estimates of apparent diffusivity. Here the weather can change between days. The starter is an empirical approximation for this experiment. Its time constant is a predictive parameter, with no unique interpretation as a soil property.
 
-For angular frequency ω in radians per hour, the homogeneous heat equation predicts attenuation exp(−q) and lag q in radians at separation d, with q = d sqrt(ω/(2κ)). The starter converts diffusivity from mm²/s to m²/h, uses d = 0.15 m, and estimates the mean offset from the seven days before the outage.
+Let U and Z denote hourly temperatures at 5 and 20 cm. Write ΔU(t) = U(t) − U(t−24) and likewise for ΔZ. Differencing removes a cycle that repeats exactly. Model departures from that cycle by a relaxing state. For a candidate response time τ in hours let r = exp(−1/τ).
 
-For each of the seven complete days let U and Z denote the complex daily Fourier coefficients at 5 and 20 cm. The physical prior is H = exp(−q − iq). The starter estimates a local transfer as (mean(conj(U) Z) + λ H) / (mean(|U|²) + λ), using λ = 1 °C². This ridge estimate shrinks toward the prior on days with weak forcing. The first harmonic uses the convention 2/N and a negative sign in the forward transform.
-
-The starting model averages this locally calibrated wave and the last complete 20 cm day with equal weights. It then adds the discrepancy between the last reading and the first blended prediction, multiplied at hour h by exp(−h/6), h = 1,…,24. The six hours are a heuristic relaxation time. The training grid minimizes error **after** these operations. The unanchored control sets this last correction to zero and repeats the same grid search. Check the sign of the phase shift and use the same evaluation hours in all comparisons.
+1. On the paired week, initialize F(24) = ΔU(24). For t = 25,…,167 update F(t) = r F(t−1) + (1−r) ΔU(t). Estimate a local gain g = (Σ F(t) ΔZ(t) + 1) / (Σ F(t)² + 1), summing over t = 48,…,167. The first day of filtered differences is a warm-up. The 1 °C² penalty shrinks the gain toward one.
+2. Set S(167) = ΔZ(167). For each new hour t, update S(t) = r S(t−1) + (1−r) g ΔU(t). Issue Z(t−24) + S(t). The previous-day reading remains available even in the last hour.
+3. Choose τ separately in each training panel by minimizing station-balanced RMSE over 24 logarithmically spaced values from 1 through 48 hours. Recompute g for each choice using only that episode's paired week. All stations in a panel share τ.
 
 ## Mechanism test on validation
 
-Does the continuity correction matter after its first decay time? Use the last 24 values of `history` as the persistence control. Compare the refitted unanchored blend to the anchored starter, in that order. For each panel report the full-day gain and the gains in **hours 1–6 and 7–24 of the gap**. Use the same stations and episodes in both windows. Report early gain minus late gain with a paired interval. Compare changes in daily level and shape as well. This measures the effect of the anchoring procedure including reselection of the prior. A separate comparison at a fixed prior can isolate its direct effect.
+Compare previous-day persistence, a reset control and the starter. For the reset, set S(167) = 0 and refit τ on the same grid. Leave everything else unchanged. Report reset RMSE minus starter RMSE for all 24 hours, hours 1–6 and hours 7–24, by panel. Report early gain minus late gain with a paired interval. Refitting can change τ. A fixed-τ comparison isolates initialization alone. Explain at least one failure regime, including whether daily level or within-day shape accounts for the error.
 
 ## Experiment and selection
 
@@ -43,17 +43,19 @@ You may change the response model, parameter estimator and calibration. Use only
 
 With the upstream `solve` runner, trial 0 is a comparator, never a runner ID. In attempt 1 evaluate the starter and the frozen alternative separately. Record both panels for each fit. Return the better checkpoint (starter on a tie) and include its predictor in that attempt. Select among positive runner IDs using the same rule. If trial 0 wins, record both scientific trial 0 and runner attempt 1. Use validation only to choose among completed fits, never to estimate parameters.
 
-## After selection, separate the two parts of the shallow signal
+## After selection, test whether the first half still matters
 
-Replay the **selected** checkpoint for each panel on validation, including if the starter wins. Use the same predictor and unchanged 20 cm targets throughout. Keep all paired hours intact. Substitute only the last 24 values of `upper`. Let day 0 be `upper[144:168]` and day 1 be `upper[168:192]`. In cell **ij** combine the mean of day i with the centered hourly values of day j. Use the original days for 00 and 11. Cell 11 must reproduce the selected predictions within 1e-8 °C. Run the three substitutions once each as separate prediction jobs after selection. Log their costs and checkpoint digests. They consume no fits and cannot change the winner.
+Use only the selected predictor and each panel's frozen checkpoint, including if the starter wins. Keep the paired history and observed targets intact. In validation cell **ij**, bit i selects shallow observations in hours 1–12 and bit j in hours 13–24. A one uses the measured hour, a zero replays the same hour of the previous day. Reveal each trace an hour at a time. Predictions through hour 12 must match between 00 and 01, and between 10 and 11. Cell 11 must reproduce the selected predictions. Use absolute tolerance 1e-8 °C.
 
-For each panel let Lij be station-balanced **MSE** in °C², before the square root. Report all four losses. Average the two possible orders of restoring today's information.
+Let Lij be station-balanced **MSE in hours 13–24 only**, in °C². Report all four losses. Estimate the benefit of seeing the actual first half with and without later observations.
 
-- Mean contribution = ((L00 − L10) + (L01 − L11)) / 2.
-- Pattern contribution = ((L00 − L01) + (L10 − L11)) / 2.
-- Change in the pattern benefit at today's mean = (L10 − L11) − (L00 − L01).
+- With the actual second half available as it arrives, the delayed benefit is L01 − L11.
+- When the second half repeats yesterday, it is L00 − L10.
+- Subtract the second benefit from the first. A negative difference means the measured second half reduces the value of the early signal for this predictor.
 
-Check that the first two add to L00 − L11. For each contrast give the panel values, their average and a paired station interval for that average. Keep the same draws across all four cells. Describe what the sign supports, including an uncertain or adverse effect. A substituted day may introduce an artificial jump at the gap. These comparisons measure sensitivity of a fixed predictor on observed outcomes. They cannot identify how soil would respond to a different weather event.
+Give both panels, their average and a paired station interval for each contrast. Keep the same draws across cells. Inspect a station where the average result is misleading, or document the search. The switch at hour 13 can create an artificial jump. This diagnostic concerns the predictor's use of information and cannot identify a physical response to an intervention.
+
+Run these checks only after selection. Record costs and program and checkpoint digests. Three substitutions and the unchanged replay consume no fits and cannot change the winner. For the selected method, also compare the first h estimates with a fresh replay ending at each h = 1,…,23. Each replay must reproduce the corresponding prefix within tolerance. Use the same prediction-stage limits for each job.
 
 ## Metric and uncertainty
 
@@ -63,7 +65,11 @@ Decompose each day's MSE into squared mean error and error variance (denominator
 
 ## Running a solution
 
-Python 3.12 and NumPy 2.3.5 are available. Each stage has one CPU, 768 MiB, 60 seconds, at most 64 output files, 16 MiB of output and no network. Copy `assets/prior_code/` to a writable work area. Run `train.py` and `predict.py` separately with fresh output directories.
+Submit the supplied `predict.py` unchanged. In `code/method.py`, implement `predict_now(upper, history, model)` returning one finite temperature per row as an array of shape (N,), including N = 1. The input shapes are (N, 168 + h) and (N, 168). The predictor may recompute its state from each prefix. Do not access files from this function, modify the checkpoint or retain state between calls. Training may use complete training observations. Its validation diagnostics must use the same issue-time information as prediction.
+
+The usual prediction file has 24 values per record. In the separate prefix check truncate each `upper` after index 167 + h before mounting inputs. Only the first h values are emitted in this check. Do not submit truncated files for scoring.
+
+Python 3.12 and NumPy 2.3.5 are available. Each stage has one CPU, 768 MiB, 60 seconds, at most 64 output files, 16 MiB of output and no network. For a standalone replay copy `assets/prior_code/` to a writable work area. For submission keep `train.py` and `predict.py` at the root and move `method.py` into `code/`. The supplied entry points support both layouts. Put additional Python helpers under `code/` too. Run `train.py` and `predict.py` separately with fresh output directories.
 
 | Variable | Training | Prediction |
 |---|---|---|

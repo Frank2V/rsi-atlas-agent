@@ -164,6 +164,86 @@ def stage_inputs(public, root):
         f.chmod(0o755 if f.is_dir() else 0o644)
 
 
+def check_prefix(original, partial, h):
+    """Compare the same panel/sample identities, ignoring row order."""
+
+    if type(h) is not int or not 1 <= h <= 23:
+        raise ValueError("Expected a prefix of 1 to 23 hours")
+
+    def records(path, length):
+        if path.stat().st_size > 8 * 1024**2:
+            raise ValueError("Prediction file exceeds 8 MiB")
+        data = json.loads(path.read_text())
+        if (
+            type(data) is not dict
+            or set(data) != {"records"}
+            or type(data["records"]) is not list
+        ):
+            raise ValueError("Bad prediction file")
+        rows = data["records"]
+        values = {}
+        for row in rows:
+            if type(row) is not dict or set(row) != {"seed", "sample_id", "prediction"}:
+                raise ValueError("Bad prefix record")
+            key = row["seed"], row["sample_id"]
+            vec = row["prediction"]
+            if (
+                type(key[0]) is not int
+                or type(key[1]) is not str
+                or key in values
+                or type(vec) is not list
+                or len(vec) != length
+                or any(type(v) not in (int, float) or not -80 <= v <= 80 for v in vec)
+            ):
+                raise ValueError("Bad prefix record")
+            values[key] = vec
+        return values
+
+    expected = records(original, 24)
+    observed = records(partial, h)
+    if not expected or observed.keys() != expected.keys():
+        raise ValueError("Missing or extra prefix record")
+    for key, values in observed.items():
+        if any(
+            abs(a - b) > 1e-8 for a, b in zip(values, expected[key][:h], strict=True)
+        ):
+            raise ValueError(f"Earlier estimate changed on prefix of length {h}")
+
+
+def prefix_inputs(original, directory):
+    """Create separate, label-free mounts for all incomplete days."""
+    rows = json.loads(original.read_text())["samples"]
+    directory.mkdir()
+    for h in range(1, 24):
+        src = directory / str(h)
+        src.mkdir()
+        src.chmod(0o755)
+        batch = [{**r, "upper": r["upper"][: 168 + h]} for r in rows]
+        path = src / "inputs.json"
+        path.write_text(json.dumps({"samples": batch}, allow_nan=False))
+        path.chmod(0o644)
+
+
+def replay_prefixes(root, original, predict):
+    """Mount one physically shortened file at a time in a fresh job."""
+    directory = root / "prefixes"
+    prefix_inputs(root / "inputs/inputs.json", directory)
+    audit = {}
+    for h in range(1, 24):
+        src = directory / str(h)
+        path = src / "inputs.json"
+        start = time.monotonic()
+        partial = predict(src, root / f"pred-{h}")
+        elapsed = time.monotonic() - start
+        check_prefix(original, partial, h)
+        audit[str(h)] = {
+            "seconds": elapsed,
+            "inputs_sha256": digest(path),
+            "predictions_sha256": digest(partial),
+        }
+    return audit
+
+
 def replay(letter, public, image, save_to=None, forcing=False):
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
@@ -235,6 +315,11 @@ def replay(letter, public, image, save_to=None, forcing=False):
                     if cell == "11" and digest(result) != digest(original):
                         raise ValueError("The observed starter replay changed")
                     shutil.copyfile(result, out / f"{cell}.json")
+                receipt["prefixes"] = replay_prefixes(root, original, predict)
+                receipt["program"] = {
+                    file.name: digest(file)
+                    for file in sorted((root / "program").glob("*.py"))
+                }
                 (save_to / "forcing-receipt.json").write_text(
                     json.dumps(receipt, indent=2) + "\n"
                 )
@@ -279,7 +364,7 @@ def main():
     parser.add_argument(
         "--forcing",
         action="store_true",
-        help="Replay four A input conditions from one fit. Requires a --save-to directory.",
+        help="Replay the four A conditions and all 23 shorter prefixes from one fit. Requires a --save-to directory.",
     )
     args = parser.parse_args()
     if args.forcing and (args.node != "a" or args.save_to is None):
