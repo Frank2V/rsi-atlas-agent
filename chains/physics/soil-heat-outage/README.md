@@ -1,4 +1,4 @@
-# When the 20 cm thermometer goes dark
+# Reconstructing soil temperature during a probe outage
 
 If the shallow soil warms sharply today, how much will the temperature change 15 cm below it? Can the same model reconstruct a day a week into an outage? At that horizon, does a thermometer 30 cm below the missing probe supply information the shallow sensor misses?
 
@@ -10,7 +10,9 @@ This Physics research chain uses measured [USCRN Hourly02](https://www.ncei.noaa
 | [B · sustained outage](tasks/node_b/public/task.md) | 168 h | 5 cm | 64 / 31 | 0.33312 / 0.31351 |
 | [C · lower boundary](tasks/node_c/public/task.md) | 168 h | 5 and 50 cm | 62 / 33 | 0.24675 / 0.24456 |
 
-A begins with a daily wave calibrated to the paired week. B carries forward the pooled heat response from A and tests what transfers when an interruption lasts a week. The short-gap adjustment is specific to A. The improvement studied in B becomes C’s starter. C asks for a matched ablation of the deeper measurement. Each method refits on the current task's training windows. Compare methods **within** a row. The episodes differ between rows.
+The chain follows one question about heat transfer. A starts with a daily wave and tests how long continuity at the outage boundary helps. B carries the pooled part of A’s improved response into a longer outage. It asks whether a change in shallow temperature range alters the value of local calibration. The improvement studied in B becomes C’s starter. C asks what the deeper measurement adds after accounting for changes to the estimator.
+
+Each method refits on the current task's training windows. Compare methods **within** a row. Different tasks use different episodes, so B minus C cannot estimate the effect of a sensor.
 
 ## Replay the public starters
 
@@ -19,21 +21,33 @@ Run these commands from this directory with Python 3.11 or later and Docker. The
 ```sh
 python3 replay.py all --verify-only
 docker build --provenance=false -t soil-heat:v1 image/
-python3 replay.py all
+python3 replay.py all --save-to /tmp/soil-starters
 ```
 
-Replace `all` with `a`, `b` or `c` to replay one cut. The final command checks the solver allowlists and runs training, inference and scoring in separate jobs. It checks development results against [recorded measurements](calibration/visible.json) at a tolerance of 1e-8 °C. The image tag is resolved once. See [image identity](image/README.md) for strict replay with the recorded image.
+Choose a new directory for `--save-to` or omit the option for a disposable replay. For a single task replace `all` with `a`, `b` or `c`. The verifier checks each allowlist. In `all` mode it also checks that station sets and file digests agree across tasks and that no station window is reused.
 
-## Compare two development runs
+Training receives only the training observations, their targets and the protocol alongside the program. Prediction receives the protocol, program, checkpoint and inputs. Only the scoring job reads validation targets. The command checks both [recorded RMSEs](calibration/visible.json) per task to 1e-8 °C before exporting the corresponding predictions. See [image identity](image/README.md) for strict replay.
 
-With Python and NumPy installed, give the reviewer utility two prediction files for the **same task and episodes**. For example, for C, first use a control fitted without the lower signal and then a fit with the signal. Use the same model family, selection and resource budget.
+## Reproduce the diagnostic comparisons
+
+The reviewer tools require NumPy. Run the tests for a self-contained example, including the measured A comparison. To check a submission, replace the example filenames below with validation predictions from the indicated fits. The starter files come from the previous command.
 
 ```sh
-python3 -B compare.py c without_lower/predictions.json with_lower/predictions.json
 python3 -B -m unittest test_compare
+python3 -B compare.py a unanchored.json /tmp/soil-starters/a.json
+python3 -B compare.py b common_time.json local_time.json
+python3 -B compare.py c shallow_only.json both_depths.json --starter /tmp/soil-starters/c.json
 ```
 
-Positive gains favor the second file. Check the per-panel RMSE gains, the median station gain and the number of sites improved. The script splits the change in mean squared error into changes in squared daily mean bias and within-day residual variance. A fit can recover the level yet miss the diurnal curve. The percentile interval resamples whole sites jointly across methods and panels for 20,000 draws. The five development sites limit inference. The interval describes the supplied predictions and ignores model selection.
+Positive gain favors the second file. Panel order is 17, 43. The utility verifies output coverage and computes RMSE changes, daily level and shape contributions to MSE, and the range of gains after dropping one station at a time. Review the fits and logs separately to establish that each comparison changed only the intended factor.
+
+| Comparison | What to inspect |
+|---|---|
+| A | Gain in hours 1–6 minus gain in hours 7–24 after refitting the unanchored control |
+| B | Gain on days with increased shallow temperature range minus gain on the remaining days, using stations represented in both groups |
+| C | The matched shallow-to-both gain and each arm’s gain over the starter. A more flexible model can improve without using the second sensor. |
+
+The intervals resample stations jointly across panels, methods and subsets. An interval for a difference uses the paired differences in each draw. Five validation sites and prior model selection limit inference. The full-day, all-station metric determines selection.
 
 ## Data and independence
 

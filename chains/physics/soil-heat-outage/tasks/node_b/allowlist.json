@@ -9,9 +9,9 @@
   "public/assets/validation.json": "d8336b1d11ded2362f907bcab0a5ce2e25a8106fad56037621ac748b0e9e8526",
   "public/assets/validation_map.json": "b6b47dc439b091e23931fa50b1e357ecc6eda848f01b38b46fdd6c8fc8330cf6",
   "public/assets/validation_targets.json": "e39f40a7e49a25db378225b1e7e37f9c7cd6bdf4f7a85d7eb00cf7156e7e023c",
-  "public/protocol.json": "865151e0f21642b75f032bb7c0ddd42d45d33afe20ef81049d00b2b0108ddd71",
-  "public/rubric.json": "ccb0072f42073fabfec9d1ed52bae50ab8426ad6888e6d3d9017b90f42d8bea8",
+  "public/protocol.json": "2a900f5f1567a87a6f3c7eb2166dde345b1dd7b4ddb26df6c399a2dab6b180de",
+  "public/rubric.json": "39b933fa388d4a293f0111f02c0f0bafaf6209d3d51541fda5d4fc4a174bd5ef",
   "public/submission_contract.json": "0a00256736173be35f1f14fdb1449629556999b5e574c26243b6cf5a9becd25b",
-  "public/task.md": "afa45b5758e3d6600594799a9533cb34b0471ac9ef785b2f9f69e695d00d0ce8",
+  "public/task.md": "84da6c73d42deea2365a1ae60a0f22fe61563e509b5e0a6b6f59024930571fe8",
   "public/visible.py": "42517b0e644477a9e86f00df8b4eb3681e7d9d3003ef7aeb0cf69bfd923a42c8"
 }

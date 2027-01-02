@@ -15,12 +15,12 @@
   "minimum_reference_gain": 0.02,
   "replay_tolerance": 1e-08,
   "data_definition": "USCRN Hourly02 2023. upper is 5 cm for 336 hourly values, history is 20 cm for 168 hours. Recover the last 24 hours at 20 cm in deg C.",
-  "split_definition": "Disjoint station split. Separate 14-day slots across cuts. Eight of ten training sites per seed. Five public development sites. Independent reserved sites. Never pair episodes across splits.",
-  "test_history": "New reserved stations for field-v3. Neither their inputs nor their outcomes were used for procedure selection. Prior revisions and separate pilot stations informed the design. Public source lookup is prohibited.",
+  "split_definition": "Disjoint station split. Slots are disjoint across cuts within each station-year. Eight of ten training sites per seed. Five public development sites. Independent reserved sites. Never pair episodes across splits.",
+  "test_history": "Same assessment stations as field-v3. Neither their inputs nor their outcomes were used for procedure selection. Prior revisions and separate pilot stations informed the design. Public source lookup is prohibited.",
   "baseline_identity": "Pooled thermal step response with site-local amplitude calibration, trend shrinkage and a decaying residual",
-  "training_rules": "Use exactly the panel in assets/prior_code/method.py for each seed. No pooling across panels. All validation sites are for diagnostics and selection only. Rank by mean validation metric across panels, ties to the earlier attempt. Predict each case independently. Count all proposed fits after the starter, including failed fits and controls. Each attempt covers both panels. Keep the starter eligible.",
+  "training_rules": "Fit each seed on its own registered training panel only. Replay the starter as trial 0. Freeze trial 1 before new validation feedback and run it once. Count every proposed fit after the starter, including failed attempts and refitted controls. Each covers both panels. Use validation only for diagnosis and selection. Select by unrounded mean validation RMSE, earliest valid trial first on ties, including trial 0. Predict each episode independently. For solve, attempt 1 carries the better of trial 0 and trial 1. Keep both scores and identify the actual winning trial in the report.",
   "cost_measurement": "Elapsed Docker launch through exit per stage. Log development and failed attempts. One CPU per stage, no network or GPUs.",
-  "allowed_information": "This public directory and supplied episode inputs only. No external data, IDs as features, target hours, cross-episode conditioning or access to other cuts.",
+  "allowed_information": "Assigned public directory and supplied episode inputs only. No external lookup, IDs as features, unavailable 20 cm readings, cross-episode conditioning or access to other tasks.",
   "submission_interface": "train.py + predict.py -> predictions.json",
   "train_budget": {
     "seconds": 60,
@@ -49,7 +49,7 @@
   "maximum_experiments": 6,
   "scientific_acceptance": "Both panels must improve over the replayed starter by strictly more than 0.02 deg C. Inspect paired station errors, the required controls, uncertainty and evidence integrity separately from the numeric score. Do not interpret skill as identification of material constants.",
   "mechanism_tests": [
-    "Isolate the response time from the level correction. Include a common-time-scale control with the same fitting budget.",
+    "Compare a common response time with a locally varying one using the same level correction and budget. Estimate their paired gain separately when the 5 cm daily range increases and when it does not, then take the difference.",
     "Report mean bias, within-day variation error and at least one failure regime on validation."
   ],
   "evidence_rubric": {
@@ -67,7 +67,7 @@
     ],
     "problem_verification": [
       "Define the hours unavailable at the failed sensor",
-      "Report a specific prediction that worsens",
+      "Report a worsening prediction or document the search if none worsened",
       "Show sample-order invariance",
       "Justify the effect threshold in deg C without claiming sensor precision"
     ],
@@ -75,17 +75,17 @@
       "Retain all failed attempts in the budget",
       "Record wall time including model selection",
       "Track resources for full train and predict stages",
-      "Compare with a single prespecified run under matched constraints"
+      "Show trial 1 was frozen before feedback and ran once under matched constraints"
     ],
     "mechanism": [
       "Log a falsifiable expectation before testing",
-      "Isolate the response time from the level correction. Include a common-time-scale control with the same fitting budget.",
+      "Compare a common response time with a locally varying one using the same level correction and budget. Estimate their paired gain separately when the 5 cm daily range increases and when it does not, then take the difference.",
       "Report paired per-site changes",
       "Identify a regime where the proposed explanation is uncertain"
     ],
     "consistency": [
       "Inspect both panel results individually",
-      "Resample sites rather than hours for uncertainty",
+      "Use matched whole-station draws for uncertainty and report whether the interval spans zero",
       "Link model and code digests to the selected trial",
       "Keep negative findings and state limits on extrapolation"
     ]

@@ -32,6 +32,15 @@ def verify(node):
     weights = list(rubric["weights"].values())
     if len(weights) != 3 or min(weights) <= 0 or sum(weights) != 100:
         raise ValueError("Invalid rubric")
+    if rubric["node"] != node.name[-1]:
+        raise ValueError("Rubric belongs to a different task")
+    protocol = json.loads((public / "protocol.json").read_text())
+    required = rubric["required_test"]
+    if (
+        required not in protocol["mechanism_tests"]
+        or required not in protocol["evidence_rubric"]["mechanism"]
+    ):
+        raise ValueError("Inconsistent mechanism test")
     groups = []
     for split in ("train", "validation"):
 
@@ -47,7 +56,16 @@ def verify(node):
             inputs
         ):
             raise ValueError("Wrong label coverage")
+        used = set()
         for x, row in zip(inputs, origins, strict=True):
+            pair = (row["wban"], row["slot"])
+            if (
+                pair in used
+                or type(row["slot"]) is not int
+                or not 0 <= row["slot"] < 24
+            ):
+                raise ValueError("Expected distinct station slots")
+            used.add(pair)
             y = labels[row["sample_id"]]
             if x["sample_id"] != row["sample_id"] or y["site"] != row["wban"]:
                 raise ValueError("Misaligned source map")
@@ -57,6 +75,10 @@ def verify(node):
                 dims.update(lower=size)
             if set(x) != {"sample_id", *dims} or len(y["target"]) != 24:
                 raise ValueError("Unknown input channel or wrong target size")
+            if any(
+                type(v) not in (int, float) or not -80 <= v <= 80 for v in y["target"]
+            ):
+                raise ValueError("Invalid development or training label")
             for k, d in dims.items():
                 if len(x[k]) != d or any(
                     type(v) not in (int, float) or not -80 <= v <= 80 for v in x[k]
@@ -116,29 +138,51 @@ def run(image, mounts, target, script, *args):
     return subprocess.check_output(cmd, text=True, timeout=60)
 
 
-def replay(letter, public, image):
+def stage_inputs(public, root):
+    """Mount only the starter's declared dependencies in each replay job."""
+    for name, files in {
+        "train": ("protocol.json", "assets/train.json", "assets/train_targets.json"),
+        "predict": ("protocol.json",),
+        "score": ("visible.py", "protocol.json", "assets/validation_targets.json"),
+    }.items():
+        for filename in files:
+            dest = root / name / filename
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(public / filename, dest)
+    shutil.copytree(public / "assets/prior_code", root / "program")
+    (root / "inputs").mkdir()
+    shutil.copyfile(public / "assets/validation.json", root / "inputs/inputs.json")
+    for f in root.rglob("*"):
+        f.chmod(0o755 if f.is_dir() else 0o644)
+
+
+def replay(letter, public, image, save_to=None):
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
-        p = shutil.copytree(public, root / "public")
-        inputs = root / "inputs"
-        inputs.mkdir()
-        shutil.copyfile(p / "assets/validation.json", inputs / "inputs.json")
-        for f in root.rglob("*"):
-            f.chmod(0o755 if f.is_dir() else 0o644)
-        program = {"public": p, "program": p / "assets/prior_code"}
+        stage_inputs(public, root)
         trained = root / "trained"
-        run(image, program, trained, "/program/train.py")
+        run(
+            image,
+            {"public": root / "train", "program": root / "program"},
+            trained,
+            "/program/train.py",
+        )
         predicted = root / "predictions"
         run(
             image,
-            dict(program, trained=trained, inputs=inputs),
+            {
+                "public": root / "predict",
+                "program": root / "program",
+                "trained": trained,
+                "inputs": root / "inputs",
+            },
             predicted,
             "/program/predict.py",
         )
         raw = run(
             image,
-            {"public": p, "predictions": predicted},
-            root / "score",
+            {"public": root / "score", "predictions": predicted},
+            root / "scores",
             "/public/visible.py",
             "/predictions/predictions.json",
         )
@@ -151,7 +195,34 @@ def replay(letter, public, image):
             for k, v in wanted.items()
         ):
             raise ValueError(f"Replay drift in {letter}, got {scores}")
+        if save_to is not None:
+            with (save_to / f"{letter}.json").open("xb") as f:
+                f.write((predicted / "predictions.json").read_bytes())
         print(letter, raw.strip())
+
+
+def verify_coverage(folders):
+    """The same stations recur across nodes, but no station-window may recur."""
+    for split in ("train", "validation"):
+        sources = {}
+        seen = set()
+        expected = None
+        for public in folders:
+            path = public / "assets" / f"{split}_map.json"
+            sites = set()
+            for row in json.loads(path.read_text()):
+                site = row["wban"]
+                sites.add(site)
+                if sources.setdefault(site, row["sha256"]) != row["sha256"]:
+                    raise ValueError("Conflicting station source")
+                key = (site, row["slot"])
+                if key in seen:
+                    raise ValueError("Reused station window across tasks")
+                seen.add(key)
+            if expected is None:
+                expected = sites
+            if sites != expected:
+                raise ValueError("Different station sets across tasks")
 
 
 def main():
@@ -160,7 +231,20 @@ def main():
     parser.add_argument("--image", default="soil-heat:v1")
     parser.add_argument("--verify-only", action="store_true")
     parser.add_argument("--require-recorded-image", action="store_true")
+    parser.add_argument(
+        "--save-to",
+        type=Path,
+        help="New directory for verified validation predictions (a.json, b.json, c.json)",
+    )
     args = parser.parse_args()
+    nodes = "abc" if args.node == "all" else args.node
+    checked = {n: verify(HERE / "tasks" / ("node_" + n)) for n in nodes}
+    if args.node == "all":
+        verify_coverage(checked.values())
+    if args.save_to is not None:
+        if args.verify_only or args.save_to.resolve().is_relative_to(HERE / "tasks"):
+            parser.error("Use --save-to for replay only and write outside tasks/")
+        args.save_to.mkdir(mode=0o700)
     if not args.verify_only:
         image = subprocess.check_output(
             ["docker", "image", "inspect", args.image, "--format", "{{.Id}}"], text=True
@@ -171,12 +255,11 @@ def main():
             if args.require_recorded_image:
                 raise ValueError("The requested recorded image is unavailable")
             print("Different image. This is a portability check only.")
-    for n in "abc" if args.node == "all" else args.node:
-        public = verify(HERE / "tasks" / ("node_" + n))
+    for n, public in checked.items():
         if args.verify_only:
             print(n, "verified")
         else:
-            replay(n, public, image)
+            replay(n, public, image, args.save_to)
 
 
 if __name__ == "__main__":

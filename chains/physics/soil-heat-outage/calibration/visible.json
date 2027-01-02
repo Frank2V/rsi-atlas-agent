@@ -10,9 +10,9 @@
       {
         "repeat": 1,
         "elapsed_seconds": {
-          "train": 0.41156,
-          "predict": 0.41477,
-          "judge": 0.20891
+          "train": 0.41458,
+          "predict": 0.40866,
+          "judge": 0.20879
         },
         "train_sha256": "3ee5ea5bfb7b2c0d12e62a0dbe65c1809006d7e77158e9ca225cb9428cf6e13c",
         "predictions_sha256": "7d9dca551c998b9e9ea2566f546567631b55a8db0ba71d99cebebd5d65ea73f4"
@@ -20,9 +20,9 @@
       {
         "repeat": 2,
         "elapsed_seconds": {
-          "train": 0.4106,
-          "predict": 0.41529,
-          "judge": 0.20999
+          "train": 0.4172,
+          "predict": 0.40731,
+          "judge": 0.20991
         },
         "train_sha256": "3ee5ea5bfb7b2c0d12e62a0dbe65c1809006d7e77158e9ca225cb9428cf6e13c",
         "predictions_sha256": "7d9dca551c998b9e9ea2566f546567631b55a8db0ba71d99cebebd5d65ea73f4"
@@ -40,9 +40,9 @@
       {
         "repeat": 1,
         "elapsed_seconds": {
-          "train": 0.41612,
-          "predict": 0.4157,
-          "judge": 0.21145
+          "train": 0.60824,
+          "predict": 0.40692,
+          "judge": 0.2069
         },
         "train_sha256": "fc99e91c5cc5c853d022579880a12102164f158d22393349cb9ab8dd90b2fa97",
         "predictions_sha256": "34e445001767b1b55620120cfa3315f137daad10b08754fee5a3f0183f9a5513"
@@ -50,9 +50,9 @@
       {
         "repeat": 2,
         "elapsed_seconds": {
-          "train": 0.41649,
-          "predict": 0.4145,
-          "judge": 0.21211
+          "train": 0.61152,
+          "predict": 0.40691,
+          "judge": 0.20786
         },
         "train_sha256": "fc99e91c5cc5c853d022579880a12102164f158d22393349cb9ab8dd90b2fa97",
         "predictions_sha256": "34e445001767b1b55620120cfa3315f137daad10b08754fee5a3f0183f9a5513"
@@ -70,9 +70,9 @@
       {
         "repeat": 1,
         "elapsed_seconds": {
-          "train": 0.40943,
-          "predict": 0.41112,
-          "judge": 0.21169
+          "train": 0.4073,
+          "predict": 0.4198,
+          "judge": 0.20815
         },
         "train_sha256": "790bcc86fe38078c2e47dcd31a70f70f1aaedd3a3a42627d1a6119a0e3d1437f",
         "predictions_sha256": "1f89610022e1d67ff5ba63968c9d3ceea721d1220dd75fd04d6c75bfcb11b011"
@@ -80,9 +80,9 @@
       {
         "repeat": 2,
         "elapsed_seconds": {
-          "train": 0.40802,
-          "predict": 0.41178,
-          "judge": 0.20904
+          "train": 0.40892,
+          "predict": 0.41662,
+          "judge": 0.2064
         },
         "train_sha256": "790bcc86fe38078c2e47dcd31a70f70f1aaedd3a3a42627d1a6119a0e3d1437f",
         "predictions_sha256": "1f89610022e1d67ff5ba63968c9d3ceea721d1220dd75fd04d6c75bfcb11b011"
